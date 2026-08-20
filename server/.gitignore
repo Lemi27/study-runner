@@ -1,0 +1,11 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+/generated/prisma
+
+# Auto-generated Prisma AI-assistant reference docs (regenerable via Prisma CLI)
+.agents/skills
+.claude/skills
+.windsurf/skills
+skills-lock.json

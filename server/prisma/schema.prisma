@@ -1,0 +1,62 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  username String @unique
+  password String
+  streak Int
+  lastOnline DateTime
+  courses Course[]
+  gameSessions GameSession[]
+}
+
+model Course {
+  id String @id @default(cuid())
+  name String
+  userId String
+  user User @relation(fields: [userId], references: [id])
+  lectures Lecture[]
+}
+
+model Lecture {
+  id String @id @default(cuid())
+  name String?
+  courseId String
+  course Course @relation(fields: [courseId], references: [id])
+  flashcards Flashcard[]
+  gameSessions GameSession[]
+}
+
+model Flashcard {
+  id String @id @default(cuid())
+  question String
+  answer String
+  lectureId String
+  lecture Lecture @relation(fields: [lectureId], references: [id])
+}
+
+model GameSession {
+  id String @id @default(cuid())
+  playedAt DateTime
+  hearts Int
+  xp Int
+  coins Int
+  stars Int
+  lectureId String
+  userId String
+  lecture Lecture @relation(fields: [lectureId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+}
