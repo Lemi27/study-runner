@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
+import { flashcardsRouter } from "./flashcards.js";
 
 export const lecturesRouter = Router({ mergeParams: true });
+
+lecturesRouter.use("/:lectureId/flashcards", flashcardsRouter);
 
 lecturesRouter.get<{ courseId: string }>("/", async (req, res) => {
   const course = await prisma.course.findUnique({
