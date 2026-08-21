@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
+import { lecturesRouter } from "./lectures.js";
 
 export const coursesRouter = Router();
+
+coursesRouter.use("/:courseId/lectures", lecturesRouter);
 
 coursesRouter.get("/", async (_req, res) => {
   const courses = await prisma.course.findMany();
