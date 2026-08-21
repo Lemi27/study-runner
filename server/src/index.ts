@@ -30,6 +30,50 @@ app.get("/courses/:id", async (req, res) => {
   res.status(200).json(course);
 });
 
+app.delete("/courses/:id", async (req, res) => {
+  const course = await prisma.course.findUnique({
+    where: {
+      id: req.params.id,
+    },
+  });
+
+  if (course === null) {
+    return res.status(404).json({ error: "No course with this id exists" });
+  }
+
+  await prisma.course.delete({
+    where: { id: course.id },
+  });
+  res.status(204).send();
+});
+
+app.patch("/courses/:id", async (req, res) => {
+  if (
+    !("name" in req.body) ||
+    req.body.name === null ||
+    req.body.name.trim() === ""
+  ) {
+    return res.status(400).json({ error: "Course name is required" });
+  }
+
+  const course = await prisma.course.findUnique({
+    where: {
+      id: req.params.id,
+    },
+  });
+
+  if (course === null) {
+    return res.status(404).json({ error: "No course with this id exists" });
+  }
+
+  res.status(200).json(
+    await prisma.course.update({
+      where: { id: course.id },
+      data: { name: req.body.name },
+    }),
+  );
+});
+
 app.post("/courses", async (req, res) => {
   if (
     !("name" in req.body) ||
