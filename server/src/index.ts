@@ -16,6 +16,20 @@ app.get("/courses", async (_req, res) => {
   res.json(courses);
 });
 
+app.get("/courses/:id", async (req, res) => {
+  const course = await prisma.course.findUnique({
+    where: {
+      id: req.params.id,
+    },
+  });
+
+  if (course === null) {
+    return res.status(404).json({ error: "No course with this id exists" });
+  }
+
+  res.status(200).json(course);
+});
+
 app.post("/courses", async (req, res) => {
   if (
     !("name" in req.body) ||
