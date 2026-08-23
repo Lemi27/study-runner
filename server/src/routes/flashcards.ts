@@ -6,6 +6,24 @@ export const flashcardsRouter = Router({ mergeParams: true });
 flashcardsRouter.get<{ courseId: string; lectureId: string }>(
   "/",
   async (req, res) => {
+    const course = await prisma.course.findUnique({
+      where: {
+        id: req.params.courseId,
+      },
+    });
+
+    if (course === null) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
+    if (course.userId !== req.userId) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
     const lecture = await prisma.lecture.findUnique({
       where: {
         id: req.params.lectureId,
@@ -32,6 +50,24 @@ flashcardsRouter.get<{ courseId: string; lectureId: string }>(
 flashcardsRouter.post<{ courseId: string; lectureId: string }>(
   "/",
   async (req, res) => {
+    const course = await prisma.course.findUnique({
+      where: {
+        id: req.params.courseId,
+      },
+    });
+
+    if (course === null) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
+    if (course.userId !== req.userId) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
     const lecture = await prisma.lecture.findUnique({
       where: {
         id: req.params.lectureId,
@@ -40,7 +76,9 @@ flashcardsRouter.post<{ courseId: string; lectureId: string }>(
     });
 
     if (lecture === null) {
-      return res.status(404).json({ error: "No lecture with this id exists" });
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
     }
 
     if (
@@ -73,6 +111,24 @@ flashcardsRouter.post<{ courseId: string; lectureId: string }>(
 flashcardsRouter.get<{ courseId: string; lectureId: string; id: string }>(
   "/:id",
   async (req, res) => {
+    const course = await prisma.course.findUnique({
+      where: {
+        id: req.params.courseId,
+      },
+    });
+
+    if (course === null) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
+    if (course.userId !== req.userId) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
     const lecture = await prisma.lecture.findUnique({
       where: {
         id: req.params.lectureId,
@@ -106,6 +162,24 @@ flashcardsRouter.get<{ courseId: string; lectureId: string; id: string }>(
 flashcardsRouter.delete<{ courseId: string; lectureId: string; id: string }>(
   "/:id",
   async (req, res) => {
+    const course = await prisma.course.findUnique({
+      where: {
+        id: req.params.courseId,
+      },
+    });
+
+    if (course === null) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
+    if (course.userId !== req.userId) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
     const lecture = await prisma.lecture.findUnique({
       where: {
         id: req.params.lectureId,
@@ -142,6 +216,24 @@ flashcardsRouter.delete<{ courseId: string; lectureId: string; id: string }>(
 flashcardsRouter.patch<{ courseId: string; lectureId: string; id: string }>(
   "/:id",
   async (req, res) => {
+    const course = await prisma.course.findUnique({
+      where: {
+        id: req.params.courseId,
+      },
+    });
+
+    if (course === null) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
+    if (course.userId !== req.userId) {
+      return res
+        .status(404)
+        .json({ error: "No lecture with this id exists in this course" });
+    }
+
     const lecture = await prisma.lecture.findUnique({
       where: {
         id: req.params.lectureId,
