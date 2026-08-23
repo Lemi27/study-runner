@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import { authRouter } from "./routes/auth.js";
 import { coursesRouter } from "./routes/courses.js";
 import { gameSessionsRouter } from "./routes/gameSessions.js";
 
@@ -12,6 +13,7 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
+app.use("/auth", authRouter);
 app.use("/courses", coursesRouter);
 app.use("/game-sessions", gameSessionsRouter);
 
