@@ -6,7 +6,7 @@ The goal is to make studying feel as engaging as the habits it competes with (so
 
 ## Status
 
-Early development (pre-MVP). Course, Lecture, Flashcard, and GameSession CRUD API routes are all complete and tested — the full data-model API surface is built. Auth and hosting decisions, then the frontend, are next.
+Early development (pre-MVP). Course, Lecture, Flashcard, and GameSession CRUD API routes are all complete and tested. Hand-rolled JWT auth (register/login, bcrypt password hashing) is also complete, and every route now requires auth and enforces per-user ownership. Hosting decisions, then the frontend, are next.
 
 ## MVP Scope
 
