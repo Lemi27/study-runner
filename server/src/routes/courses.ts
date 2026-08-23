@@ -1,13 +1,22 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { lecturesRouter } from "./lectures.js";
+import { requireAuth } from "../middleware/auth.js";
 
 export const coursesRouter = Router();
 
+coursesRouter.use(requireAuth);
+
 coursesRouter.use("/:courseId/lectures", lecturesRouter);
 
-coursesRouter.get("/", async (_req, res) => {
-  const courses = await prisma.course.findMany();
+coursesRouter.get("/", async (req, res) => {
+  if (req.userId === undefined) {
+    return res.status(401).json({ error: "User is unauthorized" });
+  }
+
+  const courses = await prisma.course.findMany({
+    where: { userId: req.userId },
+  });
   res.json(courses);
 });
 
@@ -22,6 +31,10 @@ coursesRouter.get("/:id", async (req, res) => {
     return res.status(404).json({ error: "No course with this id exists" });
   }
 
+  if (course.userId !== req.userId) {
+    return res.status(404).json({ error: "No course with this id exists" });
+  }
+
   res.status(200).json(course);
 });
 
@@ -33,6 +46,10 @@ coursesRouter.delete("/:id", async (req, res) => {
   });
 
   if (course === null) {
+    return res.status(404).json({ error: "No course with this id exists" });
+  }
+
+  if (course.userId !== req.userId) {
     return res.status(404).json({ error: "No course with this id exists" });
   }
 
@@ -61,6 +78,10 @@ coursesRouter.patch("/:id", async (req, res) => {
     return res.status(404).json({ error: "No course with this id exists" });
   }
 
+  if (course.userId !== req.userId) {
+    return res.status(404).json({ error: "No course with this id exists" });
+  }
+
   res.status(200).json(
     await prisma.course.update({
       where: { id: course.id },
@@ -70,6 +91,10 @@ coursesRouter.patch("/:id", async (req, res) => {
 });
 
 coursesRouter.post("/", async (req, res) => {
+  if (req.userId === undefined) {
+    return res.status(401).json({ error: "User is unauthorized" });
+  }
+
   if (
     !("name" in req.body) ||
     req.body.name === null ||
@@ -81,7 +106,7 @@ coursesRouter.post("/", async (req, res) => {
   const course = await prisma.course.create({
     data: {
       name: req.body.name,
-      userId: req.body.userId,
+      userId: req.userId,
     },
   });
 
