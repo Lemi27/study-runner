@@ -6,7 +6,7 @@ The goal is to make studying feel as engaging as the habits it competes with (so
 
 ## Status
 
-Early development (pre-MVP). Course, Lecture, and Flashcard CRUD API routes are complete and tested; GameSession routes are next.
+Early development (pre-MVP). Course, Lecture, Flashcard, and GameSession CRUD API routes are all complete and tested — the full data-model API surface is built. Auth and hosting decisions, then the frontend, are next.
 
 ## MVP Scope
 
@@ -22,8 +22,8 @@ AI-generated flashcards (from uploaded slides/notes) and exam mode (combining mu
 
 Full TypeScript stack:
 
-- **Web:** React + Vite + TypeScript
-- **Mobile (future):** React Native via Expo
+- **Web:** React + Vite + TypeScript, responsive and touch-friendly for MVP (mobile play is via browser, not a native app)
+- **Mobile (future):** React Native via Expo, built only once the web version proves the core loop is worth a native app
 - **Backend:** Express (Node.js) + TypeScript
 - **Database:** PostgreSQL + Prisma ORM, running locally via Docker during development
 - **AI integration (future phase):** Anthropic/OpenAI SDK for lecture-to-flashcard generation
