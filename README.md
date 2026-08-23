@@ -6,7 +6,7 @@ The goal is to make studying feel as engaging as the habits it competes with (so
 
 ## Status
 
-Early development (pre-MVP). Course, Lecture, Flashcard, and GameSession CRUD API routes are all complete and tested. Hand-rolled JWT auth (register/login, bcrypt password hashing) is also complete, and every route now requires auth and enforces per-user ownership. Hosting is decided (see Tech Stack); the frontend is next.
+Early development (pre-MVP). Course, Lecture, Flashcard, and GameSession CRUD API routes are all complete and tested. Hand-rolled JWT auth (register/login, bcrypt password hashing) is also complete, and every route now requires auth and enforces per-user ownership. Hosting is decided (see Tech Stack). The frontend walking skeleton (React + Vite + Tailwind, talking to the live API) is up; building out the actual app is next.
 
 ## MVP Scope
 
@@ -22,7 +22,7 @@ AI-generated flashcards (from uploaded slides/notes) and exam mode (combining mu
 
 Full TypeScript stack:
 
-- **Web:** React + Vite + TypeScript, responsive and touch-friendly for MVP (mobile play is via browser, not a native app)
+- **Web:** React + Vite + TypeScript + Tailwind CSS, responsive and touch-friendly for MVP (mobile play is via browser, not a native app)
 - **Mobile (future):** React Native via Expo, built only once the web version proves the core loop is worth a native app
 - **Backend:** Express (Node.js) + TypeScript
 - **Database:** PostgreSQL + Prisma ORM, running locally via Docker during development
@@ -39,6 +39,7 @@ AWS deployment is a deliberately deferred learning goal for a future project, no
 
 ```
 server/   Express API + Prisma schema/migrations
+client/   React + Vite frontend
 ```
 
-Frontend and mobile clients have not been scaffolded yet.
+Mobile client has not been scaffolded yet.
