@@ -51,10 +51,8 @@ model Flashcard {
 model GameSession {
   id String @id @default(cuid())
   playedAt DateTime
-  hearts Int
-  xp Int
-  coins Int
-  stars Int
+  correctAnswers Int
+  totalQuestions Int
   lectureId String
   userId String
   lecture Lecture @relation(fields: [lectureId], references: [id])

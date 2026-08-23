@@ -1,20 +1,20 @@
 # Study Tool
 
-A gamified studying app built as an endless-runner game, not a quiz with a game skin. Studying is the input mechanic, not the framed point of opening the app: you run, dodge obstacles, and periodically hit a **study gate** — gameplay pauses for an untimed flashcard question, a correct answer resumes the run with a reward, a wrong answer (or a collision) costs a heart.
+A gamified studying app built as an endless-runner game, not a quiz with a game skin. Studying is the input mechanic, not the framed point of opening the app: you run, dodge obstacles, and periodically hit a **study gate** — gameplay pauses for an untimed flashcard question. Any mistake, a wrong answer or a collision, ends the session immediately: a single-life, arcade-style run rather than a shared hearts pool.
 
-The goal is to make studying feel as engaging as the habits it competes with (social media, gaming), using the same habit-loop mechanics that make apps like Duolingo sticky: streaks, hearts, XP, and short bite-sized sessions.
+The goal is to make studying feel as engaging as the habits it competes with (social media, gaming), borrowing short bite-sized sessions and a "beat your best run" personal-bests loop from apps like Duolingo, scoped down for MVP.
 
 ## Status
 
-Early development (pre-MVP). Currently in the Implementation phase — data model and local database are set up; the API layer is next.
+Early development (pre-MVP). Course, Lecture, and Flashcard CRUD API routes are complete and tested; GameSession routes are next.
 
 ## MVP Scope
 
 - Course and lecture organization, with **manual flashcard entry** (free and unlimited)
-- Dynamic level map: each lecture becomes a playable node
-- Endless-runner gameplay with hearts, study gates, and star ratings per lecture
-- Replaying a lecture to improve its stars doubles as spaced repetition
-- Basic streaks, XP, accounts, and a stats/profile screen
+- Flat lecture list per course: each lecture becomes a playable node
+- Endless-runner gameplay with study gates; any wrong answer or collision ends the session immediately
+- Each session tracks `correctAnswers`/`totalQuestions`; chasing your own best count per lecture is the replay incentive
+- Accounts, and a stats/profile screen
 
 AI-generated flashcards (from uploaded slides/notes) and exam mode (combining multiple lectures into one weighted session) are planned as post-MVP fast-follows.
 
