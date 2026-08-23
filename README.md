@@ -6,7 +6,7 @@ The goal is to make studying feel as engaging as the habits it competes with (so
 
 ## Status
 
-Early development (pre-MVP). Course, Lecture, Flashcard, and GameSession CRUD API routes are all complete and tested. Hand-rolled JWT auth (register/login, bcrypt password hashing) is also complete, and every route now requires auth and enforces per-user ownership. Hosting decisions, then the frontend, are next.
+Early development (pre-MVP). Course, Lecture, Flashcard, and GameSession CRUD API routes are all complete and tested. Hand-rolled JWT auth (register/login, bcrypt password hashing) is also complete, and every route now requires auth and enforces per-user ownership. Hosting is decided (see Tech Stack); the frontend is next.
 
 ## MVP Scope
 
@@ -27,6 +27,13 @@ Full TypeScript stack:
 - **Backend:** Express (Node.js) + TypeScript
 - **Database:** PostgreSQL + Prisma ORM, running locally via Docker during development
 - **AI integration (future phase):** Anthropic/OpenAI SDK for lecture-to-flashcard generation
+
+## Hosting
+
+- **API + Postgres:** Railway (usage-based free tier, no forced database expiration — chosen over Render, whose free Postgres hard-expires after 30 days)
+- **Frontend:** Vercel
+
+AWS deployment is a deliberately deferred learning goal for a future project, not this one — see the reasoning in project notes if picking this back up.
 
 ## Project Structure
 
