@@ -32,7 +32,7 @@ model Lecture {
   id String @id @default(cuid())
   name String?
   courseId String
-  course Course @relation(fields: [courseId], references: [id])
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   flashcards Flashcard[]
   gameSessions GameSession[]
 }
@@ -42,7 +42,7 @@ model Flashcard {
   question String
   answer String
   lectureId String
-  lecture Lecture @relation(fields: [lectureId], references: [id])
+  lecture Lecture @relation(fields: [lectureId], references: [id], onDelete: Cascade)
 }
 
 model GameSession {
@@ -52,6 +52,6 @@ model GameSession {
   totalQuestions Int
   lectureId String
   userId String
-  lecture Lecture @relation(fields: [lectureId], references: [id])
+  lecture Lecture @relation(fields: [lectureId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id])
 }
