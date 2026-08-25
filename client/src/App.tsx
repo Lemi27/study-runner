@@ -4,6 +4,7 @@ import { Courses } from "./pages/Courses";
 import { Flashcards } from "./pages/Flashcards";
 import { Lectures } from "./pages/Lectures";
 import { Login } from "./pages/Login";
+import { Play } from "./pages/Play";
 import { Register } from "./pages/Register";
 
 function App() {
@@ -32,6 +33,14 @@ function App() {
         element={
           <ProtectedRoute>
             <Flashcards />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/courses/:courseId/lectures/:lectureId/play"
+        element={
+          <ProtectedRoute>
+            <Play />
           </ProtectedRoute>
         }
       />

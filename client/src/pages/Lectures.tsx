@@ -7,6 +7,10 @@ export function Lectures() {
   const { courseId } = useParams<{ courseId: string }>();
   const [course, setCourse] = useState<Course | null>(null);
   const [lectures, setLectures] = useState<Lecture[] | null>(null);
+  const [flashcardCounts, setFlashcardCounts] = useState<Record<
+    string,
+    number
+  > | null>(null);
   const [newLectureName, setNewLectureName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -17,7 +21,21 @@ export function Lectures() {
       .catch(() => setError("Couldn't load course"));
     api
       .get(`/courses/${courseId}/lectures`)
-      .then(setLectures)
+      .then((data: Lecture[]) => {
+        setLectures(data);
+        return Promise.all(
+          data.map((lecture) =>
+            api
+              .get(`/courses/${courseId}/lectures/${lecture.id}/flashcards`)
+              .then((flashcards: unknown[]) => [lecture.id, flashcards.length] as const),
+          ),
+        );
+      })
+      .then((counts) => {
+        if (counts) {
+          setFlashcardCounts(Object.fromEntries(counts));
+        }
+      })
       .catch(() => setError("Couldn't load lectures"));
   }, [courseId]);
 
@@ -65,7 +83,7 @@ export function Lectures() {
     }
   }
 
-  if (course === null || lectures === null) {
+  if (course === null || lectures === null || flashcardCounts === null) {
     return <p className="p-8 text-sm text-gray-500">Loading...</p>;
   }
 
@@ -84,25 +102,45 @@ export function Lectures() {
             No lectures yet — add one below.
           </li>
         )}
-        {lectures.map((lecture) => (
-          <li
-            key={lecture.id}
-            className="flex items-center justify-between rounded border border-gray-200 px-3 py-2"
-          >
-            <Link
-              to={`/courses/${courseId}/lectures/${lecture.id}`}
-              className="hover:underline"
+        {lectures.map((lecture) => {
+          const canPlay = (flashcardCounts[lecture.id] ?? 0) >= 2;
+          return (
+            <li
+              key={lecture.id}
+              className="flex items-center justify-between rounded border border-gray-200 px-3 py-2"
             >
-              {lecture.name ?? "Untitled lecture"}
-            </Link>
-            <button
-              onClick={() => handleDeleteLecture(lecture.id)}
-              className="text-sm text-red-600 underline"
-            >
-              Delete
-            </button>
-          </li>
-        ))}
+              <Link
+                to={`/courses/${courseId}/lectures/${lecture.id}`}
+                className="hover:underline"
+              >
+                {lecture.name ?? "Untitled lecture"}
+              </Link>
+              <div className="flex items-center gap-3">
+                {canPlay ? (
+                  <Link
+                    to={`/courses/${courseId}/lectures/${lecture.id}/play`}
+                    className="text-sm text-green-700 underline"
+                  >
+                    Play
+                  </Link>
+                ) : (
+                  <span
+                    className="text-sm text-gray-400"
+                    title="Add at least 2 flashcards to play"
+                  >
+                    Play
+                  </span>
+                )}
+                <button
+                  onClick={() => handleDeleteLecture(lecture.id)}
+                  className="text-sm text-red-600 underline"
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
       <form onSubmit={handleAddLecture} className="flex gap-2">
