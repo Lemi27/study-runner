@@ -13,17 +13,6 @@ export function Register() {
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
-    // TODO(human): validate + submit the registration
-    //
-    // The backend (server/src/routes/auth.ts) requires a valid-looking email
-    // and a password of at least 8 characters, and returns 409 if the email
-    // is already registered. `register` (from useAuth) already handles
-    // calling POST /auth/register then logging in to get a token.
-    //
-    // Decide: what to check client-side before calling register() vs. what
-    // to just let the backend reject, how to surface an error to the user
-    // (setError is wired up below, but you might display it differently),
-    // and what happens on success (redirect somewhere with navigate()).
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
       return;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Runner } from "../components/Runner";
 import { api } from "../lib/api";
 import type { Flashcard, Lecture } from "../types";
 
@@ -55,7 +56,7 @@ export function Play() {
 
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
-      <p className="text-sm text-gray-500">Game coming soon.</p>
+      <Runner />
     </div>
   );
 }
