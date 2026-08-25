@@ -9,3 +9,10 @@ export type Lecture = {
   name: string | null;
   courseId: string;
 };
+
+export type Flashcard = {
+  id: string;
+  question: string;
+  answer: string;
+  lectureId: string;
+};

@@ -23,20 +23,6 @@ export function Lectures() {
 
   async function handleAddLecture(e: SubmitEvent) {
     e.preventDefault();
-    // TODO(human): create a lecture, auto-naming it if left blank
-    //
-    // If newLectureName is non-blank, send it as-is. If it's blank, treat
-    // "Untitled" as slot 0 and "Untitled (n)" as slot n (n >= 1), find the
-    // lowest slot not already used by an existing lecture's name in this
-    // course (`lectures` is already in state), and render slot 0 as plain
-    // "Untitled", any other slot as "Untitled (n)". E.g. if "Untitled",
-    // "Untitled (1)", "Untitled (2)" all exist and "Untitled (1)" gets
-    // deleted, the next auto-name reuses slot 1 -> "Untitled (1)" again;
-    // if "Untitled" itself gets deleted, the next one reuses slot 0 ->
-    // plain "Untitled".
-    //
-    // Then call api.post(`/courses/${courseId}/lectures`, { name }) and
-    // update `lectures` state + clear the input, mirroring handleAddCourse.
     let name: string = "Untitled";
     let slot: number = 0;
 
@@ -103,7 +89,12 @@ export function Lectures() {
             key={lecture.id}
             className="flex items-center justify-between rounded border border-gray-200 px-3 py-2"
           >
-            <span>{lecture.name ?? "Untitled lecture"}</span>
+            <Link
+              to={`/courses/${courseId}/lectures/${lecture.id}`}
+              className="hover:underline"
+            >
+              {lecture.name ?? "Untitled lecture"}
+            </Link>
             <button
               onClick={() => handleDeleteLecture(lecture.id)}
               className="text-sm text-red-600 underline"
