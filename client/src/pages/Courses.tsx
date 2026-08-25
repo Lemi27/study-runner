@@ -1,4 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { api, ApiError } from "../lib/api";
 import type { Course } from "../types";
@@ -71,7 +72,9 @@ export function Courses() {
             key={course.id}
             className="flex items-center justify-between rounded border border-gray-200 px-3 py-2"
           >
-            <span>{course.name}</span>
+            <Link to={`/courses/${course.id}`} className="hover:underline">
+              {course.name}
+            </Link>
             <button
               onClick={() => handleDeleteCourse(course.id)}
               className="text-sm text-red-600 underline"

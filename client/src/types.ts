@@ -3,3 +3,9 @@ export type Course = {
   name: string;
   userId: string;
 };
+
+export type Lecture = {
+  id: string;
+  name: string | null;
+  courseId: string;
+};
