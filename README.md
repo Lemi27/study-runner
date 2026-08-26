@@ -63,5 +63,3 @@ Full TypeScript stack:
 server/   Express API + Prisma schema/migrations
 client/   React + Vite frontend
 ```
-
-Mobile client has not been scaffolded yet.
