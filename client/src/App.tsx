@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Courses } from "./pages/Courses";
 import { Flashcards } from "./pages/Flashcards";
+import { History } from "./pages/History";
 import { Lectures } from "./pages/Lectures";
 import { Login } from "./pages/Login";
 import { Play } from "./pages/Play";
@@ -41,6 +42,14 @@ function App() {
         element={
           <ProtectedRoute>
             <Play />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/courses/:courseId/lectures/:lectureId/history"
+        element={
+          <ProtectedRoute>
+            <History />
           </ProtectedRoute>
         }
       />

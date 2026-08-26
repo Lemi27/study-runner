@@ -86,7 +86,15 @@ export function Flashcards() {
       >
         ← {lecture.name ?? "Untitled lecture"}
       </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">Flashcards</h1>
+      <div className="mt-2 mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Flashcards</h1>
+        <Link
+          to={`/courses/${courseId}/lectures/${lectureId}/history`}
+          className="text-sm text-gray-500 underline"
+        >
+          History
+        </Link>
+      </div>
 
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
