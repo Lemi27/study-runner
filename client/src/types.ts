@@ -16,3 +16,12 @@ export type Flashcard = {
   answer: string;
   lectureId: string;
 };
+
+export type GameSession = {
+  id: string;
+  playedAt: string;
+  correctAnswers: number;
+  totalQuestions: number;
+  lectureId: string;
+  userId: string;
+};

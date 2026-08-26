@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Results } from "../components/Results";
 import { Runner } from "../components/Runner";
 import { api } from "../lib/api";
 import type { Flashcard, Lecture } from "../types";
+
+type GameResult = {
+  correctAnswers: number;
+  totalQuestions: number;
+};
 
 export function Play() {
   const { courseId, lectureId } = useParams<{
@@ -12,6 +18,13 @@ export function Play() {
   const [lecture, setLecture] = useState<Lecture | null>(null);
   const [flashcards, setFlashcards] = useState<Flashcard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [gameResult, setGameResult] = useState<GameResult | null>(null);
+  const [runId, setRunId] = useState(0);
+
+  function handlePlayAgain() {
+    setGameResult(null);
+    setRunId((id) => id + 1);
+  }
 
   useEffect(() => {
     api
@@ -56,7 +69,23 @@ export function Play() {
 
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
-      <Runner flashcards={flashcards} />
+      {gameResult === null ? (
+        <Runner
+          key={runId}
+          flashcards={flashcards}
+          onGameOver={(correctAnswers, totalQuestions) =>
+            setGameResult({ correctAnswers, totalQuestions })
+          }
+        />
+      ) : (
+        <Results
+          courseId={courseId!}
+          lectureId={lectureId!}
+          correctAnswers={gameResult.correctAnswers}
+          totalQuestions={gameResult.totalQuestions}
+          onPlayAgain={handlePlayAgain}
+        />
+      )}
     </div>
   );
 }

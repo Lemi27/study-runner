@@ -159,14 +159,25 @@ function generateOptions(
   return options;
 }
 
-export function Runner({ flashcards }: { flashcards: Flashcard[] }) {
+type RunnerProps = {
+  flashcards: Flashcard[];
+  onGameOver: (correctAnswers: number, totalQuestions: number) => void;
+};
+
+export function Runner({ flashcards, onGameOver }: RunnerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number | null>(null);
   const lastTimestampRef = useRef<number | null>(null);
   const gameOverRef = useRef(false);
   const isPausedRef = useRef(false);
-  const [isGameOver, setIsGameOver] = useState(false);
+  const correctAnswersRef = useRef(0);
+  const totalQuestionsRef = useRef(0);
   const [question, setQuestion] = useState<Question | null>(null);
+
+  const onGameOverRef = useRef(onGameOver);
+  useEffect(() => {
+    onGameOverRef.current = onGameOver;
+  }, [onGameOver]);
 
   const [refs] = useState<GameRefs>(() => ({
     currentLane: { current: 1 },
@@ -181,13 +192,15 @@ export function Runner({ flashcards }: { flashcards: Flashcard[] }) {
   function handleAnswer(selected: string) {
     if (question === null) return;
 
+    totalQuestionsRef.current++;
     if (selected === question.flashcard.answer) {
+      correctAnswersRef.current++;
       setQuestion(null);
       isPausedRef.current = false;
     } else {
       gameOverRef.current = true;
-      setIsGameOver(true);
       setQuestion(null);
+      onGameOver(correctAnswersRef.current, totalQuestionsRef.current);
     }
   }
 
@@ -211,7 +224,7 @@ export function Runner({ flashcards }: { flashcards: Flashcard[] }) {
 
         if (checkCollision(refs.currentLane.current, refs.obstacles.current)) {
           gameOverRef.current = true;
-          setIsGameOver(true);
+          onGameOverRef.current(correctAnswersRef.current, totalQuestionsRef.current);
         } else {
           const triggeredFlashcard = maybeTriggerGate(refs, flashcards);
           if (triggeredFlashcard !== null) {
@@ -301,7 +314,6 @@ export function Runner({ flashcards }: { flashcards: Flashcard[] }) {
           </div>
         )}
       </div>
-      {isGameOver && <p className="text-lg font-semibold">Game Over</p>}
       <p className="text-xs text-gray-400">
         Arrow keys / A-D to change lanes, or swipe on mobile.
       </p>
