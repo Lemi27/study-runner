@@ -56,7 +56,7 @@ export function Play() {
 
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
-      <Runner />
+      <Runner flashcards={flashcards} />
     </div>
   );
 }

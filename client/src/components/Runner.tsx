@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Flashcard } from "../types";
 
 const CANVAS_WIDTH = 300;
 const CANVAS_HEIGHT = 500;
@@ -9,6 +10,7 @@ const PLAYER_Y = CANVAS_HEIGHT - 60;
 const OBSTACLE_SIZE = 30;
 const OBSTACLE_SPEED = 200; // px per second
 const SWIPE_THRESHOLD = 40; // px
+const GATE_DISTANCE_INTERVAL = 800; // "distance" px between study gates
 
 type Obstacle = {
   id: number;
@@ -16,11 +18,19 @@ type Obstacle = {
   y: number;
 };
 
+type Question = {
+  flashcard: Flashcard;
+  options: string[];
+};
+
 type GameRefs = {
   currentLane: { current: number };
   obstacles: { current: Obstacle[] };
   nextObstacleId: { current: number };
   lastSpawnTime: { current: number };
+  distance: { current: number };
+  lastGateDistance: { current: number };
+  askedFlashcardIds: { current: Set<string> };
 };
 
 function laneCenterX(lane: number): number {
@@ -89,6 +99,8 @@ function update(deltaSeconds: number, timestamp: number, refs: GameRefs) {
   refs.obstacles.current = refs.obstacles.current.filter(
     (obstacle) => obstacle.y <= CANVAS_HEIGHT,
   );
+
+  refs.distance.current += OBSTACLE_SPEED * deltaSeconds;
 }
 
 function checkCollision(currentLane: number, obstacles: Obstacle[]): boolean {
@@ -105,19 +117,79 @@ function checkCollision(currentLane: number, obstacles: Obstacle[]): boolean {
   return false;
 }
 
-export function Runner() {
+// Decides whether a study gate should fire and, if so, which flashcard to
+// test. Returns null when no gate should fire yet.
+function maybeTriggerGate(
+  refs: GameRefs,
+  flashcards: Flashcard[],
+): Flashcard | null {
+  if (
+    refs.distance.current - refs.lastGateDistance.current >=
+    GATE_DISTANCE_INTERVAL
+  ) {
+    refs.lastGateDistance.current = refs.distance.current;
+    const flashcard = flashcards.find(
+      (flashcard) => !refs.askedFlashcardIds.current.has(flashcard.id),
+    );
+    if (flashcard !== undefined) {
+      refs.askedFlashcardIds.current.add(flashcard.id);
+      return flashcard;
+    } else {
+      refs.askedFlashcardIds.current.clear();
+      const flashcard = flashcards.find(
+        (flashcard) => !refs.askedFlashcardIds.current.has(flashcard.id),
+      );
+      if (flashcard !== undefined) {
+        refs.askedFlashcardIds.current.add(flashcard.id);
+        return flashcard;
+      }
+    }
+  }
+  return null;
+}
+
+function generateOptions(
+  correct: Flashcard,
+  flashcards: Flashcard[],
+): string[] {
+  const others = flashcards.filter((flashcard) => flashcard.id !== correct.id);
+  const distractors = others.slice(0, 3).map((flashcard) => flashcard.answer);
+  const options = [correct.answer, ...distractors];
+  options.sort(() => Math.random() - 0.5);
+  return options;
+}
+
+export function Runner({ flashcards }: { flashcards: Flashcard[] }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number | null>(null);
   const lastTimestampRef = useRef<number | null>(null);
   const gameOverRef = useRef(false);
+  const isPausedRef = useRef(false);
   const [isGameOver, setIsGameOver] = useState(false);
+  const [question, setQuestion] = useState<Question | null>(null);
 
   const [refs] = useState<GameRefs>(() => ({
     currentLane: { current: 1 },
     obstacles: { current: [] },
     nextObstacleId: { current: 0 },
     lastSpawnTime: { current: 0 },
+    distance: { current: 0 },
+    lastGateDistance: { current: 0 },
+    askedFlashcardIds: { current: new Set<string>() },
   }));
+
+  function handleAnswer(selected: string) {
+    if (question === null) return;
+
+    if (selected === question.flashcard.answer) {
+      setQuestion(null);
+      isPausedRef.current = false;
+    } else {
+      gameOverRef.current = true;
+      setIsGameOver(true);
+      setQuestion(null);
+    }
+  }
 
   useEffect(() => {
     function gameLoop(timestamp: number) {
@@ -134,11 +206,22 @@ export function Runner() {
 
       ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-      update(deltaSeconds, timestamp, refs);
+      if (!isPausedRef.current) {
+        update(deltaSeconds, timestamp, refs);
 
-      if (checkCollision(refs.currentLane.current, refs.obstacles.current)) {
-        gameOverRef.current = true;
-        setIsGameOver(true);
+        if (checkCollision(refs.currentLane.current, refs.obstacles.current)) {
+          gameOverRef.current = true;
+          setIsGameOver(true);
+        } else {
+          const triggeredFlashcard = maybeTriggerGate(refs, flashcards);
+          if (triggeredFlashcard !== null) {
+            isPausedRef.current = true;
+            setQuestion({
+              flashcard: triggeredFlashcard,
+              options: generateOptions(triggeredFlashcard, flashcards),
+            });
+          }
+        }
       }
 
       draw(ctx, refs.currentLane.current, refs.obstacles.current);
@@ -154,10 +237,11 @@ export function Runner() {
         cancelAnimationFrame(frameRef.current);
       }
     };
-  }, [refs]);
+  }, [refs, flashcards]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (isPausedRef.current || gameOverRef.current) return;
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
         moveLane(refs, -1);
       } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
@@ -177,6 +261,7 @@ export function Runner() {
       touchStartX = e.touches[0].clientX;
     }
     function handleTouchEnd(e: TouchEvent) {
+      if (isPausedRef.current || gameOverRef.current) return;
       const deltaX = e.changedTouches[0].clientX - touchStartX;
       if (Math.abs(deltaX) < SWIPE_THRESHOLD) return;
       moveLane(refs, deltaX < 0 ? -1 : 1);
@@ -192,12 +277,30 @@ export function Runner() {
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <canvas
-        ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
-        className="rounded border border-gray-300"
-      />
+      <div className="relative">
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_WIDTH}
+          height={CANVAS_HEIGHT}
+          className="rounded border border-gray-300"
+        />
+        {question !== null && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/95 p-4 text-center">
+            <p className="font-medium">{question.flashcard.question}</p>
+            <div className="flex w-full max-w-50 flex-col gap-2">
+              {question.options.map((option, index) => (
+                <button
+                  key={index}
+                  onClick={() => handleAnswer(option)}
+                  className="rounded border border-gray-300 px-3 py-2 hover:bg-gray-100"
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
       {isGameOver && <p className="text-lg font-semibold">Game Over</p>}
       <p className="text-xs text-gray-400">
         Arrow keys / A-D to change lanes, or swipe on mobile.
