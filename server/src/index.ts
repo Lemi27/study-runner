@@ -8,7 +8,11 @@ import { gameSessionsRouter } from "./routes/gameSessions.js";
 const app = express();
 const PORT = process.env.PORT ?? 3000;
 
-app.use(cors());
+const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim());
+
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 
 app.get("/health", (_req, res) => {

@@ -1,10 +1,18 @@
 import { Router } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import rateLimit from "express-rate-limit";
 import { prisma } from "../lib/prisma.js";
 import { JWT_SECRET } from "../lib/jwt.js";
 
 export const authRouter = Router();
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+});
+
+authRouter.use(authLimiter);
 
 authRouter.post("/register", async (req, res) => {
   if (
