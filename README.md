@@ -1,4 +1,6 @@
-# Study Tool
+# Study Runner
+
+**[Try it live](https://studyrunner-lemi27.vercel.app/)**
 
 A gamified studying app built as an endless-runner game, not a quiz with a game skin. Studying is the input mechanic, not the framed point of opening the app: you run, dodge obstacles, and periodically hit a **study gate** — gameplay pauses for an untimed flashcard question. Any mistake, a wrong answer or a collision, ends the session immediately: a single-life, arcade-style run rather than a shared hearts pool.
 
@@ -6,7 +8,7 @@ The goal is to make studying feel as engaging as the habits it competes with (so
 
 ## Status
 
-**MVP complete**, about to be deployed. Backend (Course/Lecture/Flashcard/GameSession CRUD, hand-rolled JWT auth with per-user ownership on every route) and frontend (auth, full CRUD UI, the endless-runner gameplay loop, session history, and an auth-expiry fix) are all built and manually verified end-to-end. Currently runs against a local Docker Postgres + local dev servers; Railway/Vercel deployment is the next and final MVP step.
+**MVP complete and deployed.** Backend (Course/Lecture/Flashcard/GameSession CRUD, hand-rolled JWT auth with per-user ownership on every route) and frontend (auth, full CRUD UI, the endless-runner gameplay loop, session history, and an auth-expiry fix) are all built, manually verified end-to-end, and live on Railway (API + Postgres) and Vercel (frontend). Currently in a manual beta-testing phase before returning to next-phase feature work.
 
 ## MVP Scope
 
