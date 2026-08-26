@@ -17,6 +17,12 @@ async function request(path: string, options: RequestInit = {}) {
 
   const res = await fetch(`${API_URL}${path}`, { ...options, headers });
 
+  if (res.status === 401 && token && !path.startsWith("/auth/")) {
+    localStorage.removeItem("token");
+    window.location.href = "/login";
+    return new Promise(() => {});
+  }
+
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new ApiError(res.status, body?.error ?? "Request failed");
