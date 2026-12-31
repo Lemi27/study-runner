@@ -8,7 +8,7 @@ export const gameSessionsRouter = Router();
 gameSessionsRouter.use(requireAuth);
 
 function isCount(value: unknown): value is number {
-  return Number.isInteger(value) && (value as number) >= 0;
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) < 100_000;
 }
 
 gameSessionsRouter.post("/", async (req, res) => {

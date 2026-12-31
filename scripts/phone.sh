@@ -17,6 +17,9 @@ if ! grep -qE '^DATABASE_URL="?postgresql://[^@]*@(localhost|127\.0\.0\.1)[:/]' 
   exit 1
 fi
 
+# An exported DATABASE_URL would win over server/.env, so drop it.
+unset DATABASE_URL
+
 pids=()
 stop() { trap - EXIT; kill "${pids[@]}" 2>/dev/null || true; wait 2>/dev/null || true; }
 trap stop EXIT

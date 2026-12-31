@@ -63,6 +63,31 @@ describe("runs", () => {
     expect(next.cards.map((c: { id: string }) => c.id)).toContain(cards[0].id);
   });
 
+  it("don't let an older run that arrives late undo newer progress", async () => {
+    const { cards } = await newLecture(ana, 2);
+    await ana.post("/runs", run(cards)).expect(201);
+    const before = await prisma.flashcard.findUniqueOrThrow({ where: { id: cards[0].id } });
+    const old = new Date(Date.now() - 5 * 86_400_000);
+    await ana
+      .post("/runs", run([], { day: old.toISOString().slice(0, 10), playedAt: old.toISOString(), answers: [{ cardId: cards[0].id, correct: false }] }))
+      .expect(201);
+    const after = await prisma.flashcard.findUniqueOrThrow({ where: { id: cards[0].id } });
+    expect(after).toMatchObject({ dueAt: before.dueAt, rightInARow: 1, lastReviewedAt: before.lastReviewedAt, missCount: 1 });
+    await ana.post("/runs", run(cards, { playedAt: "-000001-01-01T00:00:00Z" })).expect(201);
+  });
+
+  it("count today when the goal is lowered, without paying the bonus again", async () => {
+    const { cards } = await newLecture(ana, 12);
+    await ana.patch("/me", { dailyGoal: 20 }).expect(200);
+    await ana.post("/runs", run(cards)).expect(201);
+    expect((await home()).today.goalMet).toBe(false);
+    await ana.patch("/me", { dailyGoal: 10, day: today }).expect(200);
+    const now = await home();
+    expect(now).toMatchObject({ today: { goalMet: true }, streak: { count: 1 } });
+    for (let i = 0; i < 3; i++) await ana.post("/runs", run([], { finished: false })).expect(201);
+    expect((await home()).coins).toBe(now.coins);
+  });
+
   it("ignore other people's cards and refuse nonsense", async () => {
     const ben = await newUser();
     const theirs = await newLecture(ben, 3);

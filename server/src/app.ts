@@ -24,9 +24,11 @@ export function createApp() {
 
   app.use(cors({ origin: allowedOrigins }));
   app.use(express.json({ limit: "1mb" }));
-  app.use((req, _res, next) => {
+  app.use((req, res, next) => {
     // Express 5 leaves body undefined when nothing was sent.
     req.body ??= {};
+    // No id contains NUL, and Postgres refuses to look for one.
+    if (/%00/.test(req.url)) return res.status(400).json({ error: "Invalid request" });
     next();
   });
 

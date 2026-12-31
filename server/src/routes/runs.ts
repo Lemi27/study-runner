@@ -141,7 +141,10 @@ runsRouter.post("/", async (req, res) => {
   const now = new Date();
   // A run may arrive days after it was played, but never before.
   const playedMs = Date.parse(req.body.playedAt);
-  const playedAt = new Date(Math.min(now.getTime(), Number.isNaN(playedMs) ? now.getTime() : playedMs));
+  const oldest = now.getTime() - 366 * 86_400_000;
+  const playedAt = Number.isNaN(playedMs)
+    ? now
+    : new Date(Math.max(oldest, Math.min(now.getTime(), playedMs)));
   const latestDay = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
 
   if (
@@ -185,6 +188,17 @@ runsRouter.post("/", async (req, res) => {
 
     for (const card of cards) {
       const first = counted.find((a) => a.cardId === card.id)!;
+      if (card.lastReviewedAt !== null && card.lastReviewedAt > playedAt) {
+        // An older run arriving late: the card's newer schedule stands.
+        await tx.flashcard.update({
+          where: { id: card.id },
+          data: {
+            reviewCount: { increment: 1 },
+            ...(!first.correct && { missCount: { increment: 1 } }),
+          },
+        });
+        continue;
+      }
       const { dueAt, intervalDays, ease, reviewCount, missCount, rightInARow } =
         afterRun(card, first.correct, playedAt);
       await tx.flashcard.update({
@@ -198,7 +212,8 @@ runsRouter.post("/", async (req, res) => {
       where: { userId_day: { userId, day } },
     });
     const answered = (before?.answered ?? 0) + counted.length;
-    const metNow = !(before?.goalMet ?? false) && answered >= user.dailyGoal;
+    const metNow =
+      counted.length > 0 && !(before?.goalMet ?? false) && answered >= user.dailyGoal;
     const studied = { answered, correct: (before?.correct ?? 0) + correct };
     if (counted.length > 0) {
       await tx.studyDay.upsert({

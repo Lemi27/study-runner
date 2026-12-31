@@ -22,7 +22,7 @@ async function ownsItem(userId: string, itemId: string, price: number) {
 export async function readHome(userId: string, today: string, now = new Date()) {
   const [user, days, cards, exams] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, include: { unlocks: true } }),
-    prisma.studyDay.findMany({ where: { userId }, orderBy: { day: "desc" }, take: 400 }),
+    prisma.studyDay.findMany({ where: { userId } }),
     prisma.flashcard.findMany({
       where: { lecture: { course: { userId } } },
       select: { dueAt: true, missCount: true, rightInARow: true },
@@ -79,7 +79,7 @@ meRouter.get("/", async (req, res) => {
 });
 
 meRouter.patch("/", async (req, res) => {
-  const { dailyGoal, character, world } = req.body;
+  const { dailyGoal, character, world, day } = req.body;
   const userId = req.userId!;
   if (dailyGoal !== undefined && !GOALS.includes(dailyGoal)) {
     return res.status(400).json({ error: "Pick one of the listed goals" });
@@ -95,6 +95,14 @@ meRouter.patch("/", async (req, res) => {
     where: { id: userId },
     data: { dailyGoal, character, world },
   });
+  if (dailyGoal !== undefined && isDay(day) && couldBeToday(day, new Date())) {
+    // A lower goal may already be reached. It counts for the streak, but only
+    // reaching the goal by studying pays the bonus.
+    await prisma.studyDay.updateMany({
+      where: { userId, day, goalMet: false, answered: { gte: dailyGoal } },
+      data: { goalMet: true },
+    });
+  }
   res.json({ dailyGoal: user.dailyGoal, character: user.character, world: user.world });
 });
 

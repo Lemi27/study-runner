@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { findOwnedLecture } from "../lib/owned.js";
-import { cleanText } from "../lib/text.js";
+import { cleanText, MAX_TEXT } from "../lib/text.js";
 
 export const flashcardsRouter = Router({ mergeParams: true });
 
@@ -103,6 +103,14 @@ flashcardsRouter.patch<CardParams>("/:id", async (req, res) => {
 
   const question = cleanText(req.body.question);
   const answer = cleanText(req.body.answer);
+  const tooLong = [req.body.question, req.body.answer].some(
+    (text) => typeof text === "string" && text.trim().length > MAX_TEXT,
+  );
+  if (tooLong) {
+    return res
+      .status(400)
+      .json({ error: "Questions and answers can be at most 2,000 characters" });
+  }
   if (question === null && answer === null) {
     return res.status(400).json({
       error: "A valid question or answer is required to update flashcard",

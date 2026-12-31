@@ -32,6 +32,20 @@ describe("auth", () => {
     expect(res.body.password).toBeUndefined();
   });
 
+  it("treats _ and % in an address as ordinary characters", async () => {
+    const join = (email: string) => request(app).post("/auth/register").send({ email, password: "12345678" });
+    await join("johnXdoe@example.com").expect(201);
+    await join("john_doe@example.com").expect(201);
+    await request(app).post("/auth/login").send({ email: "john%@example.com", password: "12345678" }).expect(401);
+    await request(app).post("/auth/login").send({ email: "JOHN_DOE@example.com", password: "12345678" }).expect(200);
+  });
+
+  it("creates one account when sign-up is tapped twice", async () => {
+    const tap = () => request(app).post("/auth/register").send({ email: "twice@example.com", password: "12345678" });
+    const statuses = (await Promise.all([tap(), tap(), tap()])).map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409, 409]);
+  });
+
   it("requires a valid token and refreshes a good one", async () => {
     await request(app).get("/courses").expect(401);
     await request(app).get("/courses").set("Authorization", "Bearer junk").expect(401);
@@ -124,6 +138,10 @@ describe("courses, lectures and flashcards", () => {
     await ana.post("/courses").expect(400);
     await ana.post(`${base}/flashcards`, { question: "q", answer: " " }).expect(400);
     await ana.patch(base, { name: null }).expect(400);
+    await ana.get("/courses/%00").expect(400);
+    const odd = await ana.post(`${base}/flashcards`, { question: "a\u0000b", answer: "c" }).expect(201);
+    expect(odd.body.question).toBe("ab");
+    await ana.patch(`${base}/flashcards/${odd.body.id}`, { question: "ok", answer: "x".repeat(2001) }).expect(400);
     await request(app)
       .post("/auth/login")
       .set("Content-Type", "application/json")
