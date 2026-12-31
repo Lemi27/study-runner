@@ -82,11 +82,12 @@ export function buildSegment(
   startLane: number,
   random: Random,
   nextId: () => number,
+  rowLimit = Infinity,
 ): Segment {
   const speed = speedAt(level);
   const gap = rowGap(level) * speed;
   const duration = level === 0 ? 8 : 10.5;
-  const rows = Math.floor((duration * speed) / gap);
+  const rows = Math.min(rowLimit, Math.floor((duration * speed) / gap));
   const kinds = kindsFor(level);
 
   const segment: Segment = { obstacles: [], coins: [], safePath: [], end: start };

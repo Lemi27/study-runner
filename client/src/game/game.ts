@@ -50,6 +50,7 @@ const GATE_STOP = 7.5; // where the runner stops, before the gate
 const BRAKING = 14;
 const HURT_TIME = 1.7;
 const STEP = 1 / 120;
+const QUICK_GATE = 57; // metres: about five seconds from a standing start
 const PLAYER_HALF_DEPTH = 0.3;
 
 export class Game {
@@ -90,11 +91,13 @@ export class Game {
     pool: readonly Card[];
     random: Random;
     length?: number;
+    /** Puts the first question about five seconds in. */
+    quickStart?: boolean;
   }) {
     this.random = options.random;
     this.pool = options.pool;
     this.deck = new Deck(options.cards, options.random, options.length);
-    this.layOut(26);
+    this.layOut(options.quickStart ? 22 : 26, options.quickStart);
   }
 
   get grounded() {
@@ -187,7 +190,7 @@ export class Game {
   }
 
   /** Builds the next stretch and the gate, or finish line, that ends it. */
-  private layOut(start: number) {
+  private layOut(start: number, quick = false) {
     const nextId = () => ++this.lastId;
     const passed = this.distance - 12;
     this.obstacles = this.obstacles.filter((o) => o.at + o.length > passed);
@@ -208,11 +211,11 @@ export class Game {
       }
       return;
     }
-    const segment = buildSegment(this.level, start, this.lane, this.random, nextId);
+    const segment = buildSegment(this.level, start, this.lane, this.random, nextId, quick ? 2 : undefined);
     this.obstacles.push(...segment.obstacles);
     this.coins.push(...segment.coins);
     this.safePath = segment.safePath;
-    this.nextGateAt = segment.end + 20 + speedAt(this.level) * 0.6;
+    this.nextGateAt = quick ? QUICK_GATE : segment.end + 20 + speedAt(this.level) * 0.6;
   }
 
   /** Where the next gate stands; drawn before its question is chosen. */

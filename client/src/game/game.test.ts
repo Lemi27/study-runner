@@ -33,6 +33,35 @@ const atGate = (g: Game) => g.phase === "question";
 const right = (g: Game) => g.gate!.options.indexOf(g.gate!.card.answer);
 const wrong = (g: Game) => (right(g) + 1) % g.gate!.options.length;
 
+describe("a quick start", () => {
+  it("asks the first question about five seconds in, and plays on as usual", () => {
+    for (let seed = 0; seed < 300; seed++) {
+      const deck = cards(12);
+      const game = new Game({ cards: deck, pool: deck, random: seededRandom(seed), quickStart: true });
+      const events = runUntil(game, atGate);
+      expect(events.some((e) => e.type === "crash"), `seed ${seed}`).toBe(false);
+      expect(game.runTime).toBeGreaterThan(4.3);
+      expect(game.runTime).toBeLessThan(5.7);
+      // Nothing stands between the runner and the gate.
+      expect(Math.max(...game.obstacles.map((o) => o.at + o.length), 0)).toBeLessThan(game.distance - 3);
+      game.answer(right(game));
+      const before = game.runTime;
+      runUntil(game, atGate);
+      expect(game.runTime - before).toBeGreaterThan(9);
+    }
+  }, 60_000);
+
+  it("still ends after three crashes, even before the first question", () => {
+    const deck = cards(12);
+    const game = new Game({ cards: deck, pool: deck, random: seededRandom(1), quickStart: true });
+    game.nextGateAt = 500;
+    game.obstacles = [20, 45, 70].map((at, id) => ({ id, kind: "block", lane: 1, at, length: 1.8, variant: 0, hit: false }));
+    runUntil(game, (g) => g.ended, false);
+    expect(game.phase).toBe("over");
+    expect(game.deck.reviews).toHaveLength(0);
+  });
+});
+
 describe("obstacles", () => {
   it("can always be survived, from the first stretch to the fastest", () => {
     let jumps = 0;
