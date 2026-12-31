@@ -91,3 +91,20 @@ The big choices behind the overhaul, newest phase last.
   bonus,** so the setting can't be used to earn coins.
 - **Sign-ups are limited to 30 an hour per address,** because a campus network
   can put many people behind one.
+
+## The no-login demo
+
+- **Every visitor gets their own guest,** created by the server, so nobody sees
+  or breaks someone else's demo and no password is in the client.
+- **The browser remembers its guest apart from the current login.** That's how
+  the demo continues after "Leave demo" or a visit to a real account.
+- **A guest doesn't turn into a real account.** Sign-up starts empty, because
+  sample courses and coins would only be in the way.
+- **Cleanup deletes explicitly instead of by database cascade.** It locks the
+  account and checks `isGuest` and its start date first, then repeats the
+  `isGuest` check in every statement.
+- **The quick first question lasts until a guest has answered one.** Someone who
+  crashes out before the first gate gets another quick start, or they might
+  never see what the app is about.
+- **One slow-server message for the whole app:** after six seconds of waiting,
+  every page offers "Try again".

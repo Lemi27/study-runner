@@ -1,6 +1,7 @@
 # Study Runner
 
-**[Try it live](https://studyrunner-lemi27.vercel.app/)**
+**[Try the demo](https://studyrunner-lemi27.vercel.app/demo)**: one tap, no account
+needed. Or [open the app](https://studyrunner-lemi27.vercel.app/) and sign up.
 
 An endless runner made of your own flashcards. You run down a notebook-paper
 road on a giant desk, dodge stationery, and stop at **study gates**: three
@@ -27,6 +28,15 @@ doors, one right answer, no timer.
 - **Installs on your home screen,** and keeps unfinished and unsent runs on the
   device until the server has them.
 
+## The demo
+
+`/demo` gives each visitor their own guest account with two sample courses, past
+runs, a streak, an exam and some coins. Opening it again in the same browser
+continues the same guest. It never replaces a real account that is logged in.
+Guests are deleted seven days after they start; the server checks when it starts
+and every hour, and only ever deletes accounts marked `isGuest`. One address can
+start 40 demos an hour (`GUEST_LIMIT` changes that).
+
 ## Run it locally
 
 Needs Node 24. No Docker is needed; the database comes from npm.
@@ -43,7 +53,8 @@ Needs Node 24. No Docker is needed; the database comes from npm.
     npm install
     npm run dev                 # terminal 3: app on http://localhost:5173
 
-`npm run demo` prints the login. Any new account can also add the demo course
+`npm run demo` prints the login. It is for local testing and refuses to run in
+production or on another machine's database. Any new account can also add the demo course
 from its home screen.
 
 ### On your phone, from this machine
@@ -98,7 +109,7 @@ the new tables won't be created and logging in will fail.
 "All migrations have been successfully applied", then "Server listening".
 
 **4. Check it.** Open `/health` on the API, log in with your normal account, see
-that your courses are there, and finish one run. Then open `/health/ip` on Wi-Fi
+that your courses are there, and finish one run. Open `/demo` in a private window. Then open `/health/ip` on Wi-Fi
 and on mobile data: each should show that connection's own address. If both show
 the same one, everybody shares one login limit, and `server/src/lib/clientIp.ts`
 needs to read the address from somewhere else. Nothing else is affected.

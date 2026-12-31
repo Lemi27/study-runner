@@ -10,6 +10,7 @@ Branch: `overhaul`. Plan: five phases, tagged `phase-1` to `phase-5`.
 - Phase 3: daily and exam runs, spaced repetition, streak, coins, locker, install
 - Phase 4: bulk import, AI prompt, editing everywhere
 - Phase 5: every page restyled, two reviews and their fixes, README
+- No-login demo: `/demo`, guest accounts, cleanup after seven days
 - The upgrade was rehearsed on a copy: old version with data, backup, new
   version, back to the old version. Nothing was lost.
 
