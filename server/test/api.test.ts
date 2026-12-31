@@ -83,6 +83,8 @@ describe("courses, lectures and flashcards", () => {
     expect((await ana.get(`/courses/${course.id}`)).body.name).toBe("Chem");
     await ana.patch(base, { name: "Atoms" }).expect(200);
     expect((await ana.get(base)).body.name).toBe("Atoms");
+    const [listed] = (await ana.get(`/courses/${course.id}/lectures`)).body;
+    expect(listed.flashcardCount).toBe(2);
     await ana.patch(`${base}/flashcards/${cards[0].id}`, { answer: "new" }).expect(200);
     const card = (await ana.get(`${base}/flashcards/${cards[0].id}`)).body;
     expect(card).toMatchObject({ question: "Q0", answer: "new" });
