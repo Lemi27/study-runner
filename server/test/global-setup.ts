@@ -36,6 +36,7 @@ export default async function setup() {
   process.env.DATABASE_URL = `postgresql://test:test@127.0.0.1:${port}/study_runner_test?schema=public`;
   process.env.JWT_SECRET = "test-only-secret";
   process.env.LOGIN_LIMIT = "3";
+  process.env.GUEST_LIMIT = "5";
   process.env.REGISTER_LIMIT = "1000";
   execFileSync("npx", ["prisma", "migrate", "deploy"], {
     env: process.env,
