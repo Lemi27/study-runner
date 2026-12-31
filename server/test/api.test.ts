@@ -1,0 +1,145 @@
+import request from "supertest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { app, newLecture, newUser, type TestUser } from "./helpers.js";
+
+let ana: TestUser;
+let ben: TestUser;
+beforeAll(async () => {
+  ana = await newUser();
+  ben = await newUser();
+});
+
+describe("auth", () => {
+  it("rejects bad credentials and duplicate emails, ignoring case", async () => {
+    const register = (body: object) =>
+      request(app).post("/auth/register").send(body);
+    await register({}).expect(400);
+    await register({ email: "nope", password: "12345678" }).expect(400);
+    await register({ email: "a@b.co", password: "short" }).expect(400);
+    await register({ email: ana.email.toUpperCase(), password: "12345678" }).expect(409);
+  });
+
+  it("logs in regardless of email capitals and never returns the hash", async () => {
+    await request(app)
+      .post("/auth/login")
+      .send({ email: ana.email.toUpperCase(), password: ana.password })
+      .expect(200);
+    const res = await request(app)
+      .post("/auth/register")
+      .send({ email: "Fresh@Example.com", password: "12345678" })
+      .expect(201);
+    expect(res.body.email).toBe("fresh@example.com");
+    expect(res.body.password).toBeUndefined();
+  });
+
+  it("requires a valid token and refreshes a good one", async () => {
+    await request(app).get("/courses").expect(401);
+    await request(app).get("/courses").set("Authorization", "Bearer junk").expect(401);
+    const { body } = await ana.post("/auth/refresh").expect(200);
+    await request(app)
+      .get("/courses")
+      .set("Authorization", `Bearer ${body.token}`)
+      .expect(200);
+  });
+
+  it("limits failed logins per visitor, not for everyone behind the proxy", async () => {
+    const attempt = (ip: string) =>
+      request(app)
+        .post("/auth/login")
+        .set("X-Forwarded-For", ip)
+        .send({ email: ana.email, password: "wrong password" });
+    for (let i = 0; i < 3; i++) await attempt("203.0.113.1").expect(401);
+    const blocked = await attempt("203.0.113.1").expect(429);
+    expect(blocked.body.error).toMatch(/too many/i);
+    await attempt("203.0.113.2").expect(401);
+    // A spoofed extra hop doesn't get a fresh allowance.
+    await attempt("198.51.100.9, 203.0.113.1").expect(429);
+  });
+});
+
+describe("visitor address", () => {
+  it("uses X-Real-IP only on Railway, where the edge controls it", async () => {
+    const ask = async () =>
+      (
+        await request(app)
+          .get("/health/ip")
+          .set("X-Real-IP", "203.0.113.7")
+          .set("X-Forwarded-For", "203.0.113.8")
+      ).body.ip;
+    expect(await ask()).toBe("203.0.113.8");
+    process.env.RAILWAY_ENVIRONMENT_NAME = "production";
+    try {
+      expect(await ask()).toBe("203.0.113.7");
+    } finally {
+      delete process.env.RAILWAY_ENVIRONMENT_NAME;
+    }
+  });
+});
+
+describe("courses, lectures and flashcards", () => {
+  it("supports the full life cycle", async () => {
+    const { course, base, cards } = await newLecture(ana, 2);
+    await ana.patch(`/courses/${course.id}`, { name: " Chem " }).expect(200);
+    expect((await ana.get(`/courses/${course.id}`)).body.name).toBe("Chem");
+    await ana.patch(base, { name: "Atoms" }).expect(200);
+    expect((await ana.get(base)).body.name).toBe("Atoms");
+    await ana.patch(`${base}/flashcards/${cards[0].id}`, { answer: "new" }).expect(200);
+    const card = (await ana.get(`${base}/flashcards/${cards[0].id}`)).body;
+    expect(card).toMatchObject({ question: "Q0", answer: "new" });
+    await ana.delete(`${base}/flashcards/${cards[1].id}`).expect(204);
+    expect((await ana.get(`${base}/flashcards`)).body).toHaveLength(1);
+    await ana.delete(`/courses/${course.id}`).expect(204);
+    await ana.get(base).expect(404);
+  });
+
+  it("answers 400, not 500, for malformed input", async () => {
+    const { base } = await newLecture(ana);
+    await ana.post("/courses", { name: 123 }).expect(400);
+    await ana.post("/courses").expect(400);
+    await ana.post(`${base}/flashcards`, { question: "q", answer: " " }).expect(400);
+    await ana.patch(base, { name: null }).expect(400);
+    await request(app)
+      .post("/auth/login")
+      .set("Content-Type", "application/json")
+      .send("{oops")
+      .expect(400);
+  });
+
+  it("hides everything from other users", async () => {
+    const { course, base, cards } = await newLecture(ana, 1);
+    const card = `${base}/flashcards/${cards[0].id}`;
+    for (const path of [`/courses/${course.id}`, `/courses/${course.id}/lectures`, base, `${base}/flashcards`, card]) {
+      await ben.get(path).expect(404);
+    }
+    for (const path of [`/courses/${course.id}`, base, card]) {
+      await ben.patch(path, { name: "x", question: "x" }).expect(404);
+      await ben.delete(path).expect(404);
+    }
+    await ben.post(`${base}/flashcards`, { question: "q", answer: "a" }).expect(404);
+    // A lecture can't be reached through somebody's own course either.
+    const mine = await newLecture(ben);
+    await ben.get(`/courses/${mine.course.id}/lectures/${base.split("/").pop()}`).expect(404);
+  });
+});
+
+describe("game sessions", () => {
+  it("saves a resent run only once", async () => {
+    const { lecture } = await newLecture(ana);
+    const run = { lectureId: lecture.id, correctAnswers: 3, totalQuestions: 4, clientRunId: "run-1" };
+    const first = await ana.post("/game-sessions", run).expect(201);
+    const second = await ana.post("/game-sessions", run).expect(201);
+    expect(second.body.id).toBe(first.body.id);
+    const list = await ana.get(`/game-sessions?lectureId=${lecture.id}`).expect(200);
+    expect(list.body).toHaveLength(1);
+    await ben.get(`/game-sessions/${first.body.id}`).expect(404);
+  });
+
+  it("rejects impossible scores and other users' lectures", async () => {
+    const { lecture } = await newLecture(ana);
+    const run = { lectureId: lecture.id, correctAnswers: 1, totalQuestions: 1 };
+    await ana.post("/game-sessions", { ...run, correctAnswers: 2 }).expect(400);
+    await ana.post("/game-sessions", { ...run, correctAnswers: -1 }).expect(400);
+    await ana.post("/game-sessions", { ...run, lectureId: undefined }).expect(404);
+    await ben.post("/game-sessions", run).expect(404);
+  });
+});
