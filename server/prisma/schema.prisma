@@ -14,46 +14,139 @@ datasource db {
 }
 
 model User {
-  id String @id @default(cuid())
-  email String @unique
-  password String
-  courses Course[]
+  id           String        @id @default(cuid())
+  email        String        @unique
+  password     String
+  courses      Course[]
   gameSessions GameSession[]
+  coins        Int           @default(0)
+  dailyGoal    Int           @default(10)
+  character    String        @default("rubi")
+  world        String        @default("desk")
+  unlocks      Unlock[]
+  studyDays    StudyDay[]
+  runs         Run[]
+  exams        Exam[]
 }
 
 model Course {
-  id String @id @default(cuid())
-  name String
-  userId String
-  user User @relation(fields: [userId], references: [id])
+  id       String    @id @default(cuid())
+  name     String
+  userId   String
+  user     User      @relation(fields: [userId], references: [id])
   lectures Lecture[]
+  exams    Exam[]
 }
 
 model Lecture {
-  id String @id @default(cuid())
-  name String?
-  courseId String
-  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  flashcards Flashcard[]
+  id           String        @id @default(cuid())
+  name         String?
+  courseId     String
+  course       Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  flashcards   Flashcard[]
   gameSessions GameSession[]
+  runs         Run[]
+  exams        ExamLecture[]
 }
 
 model Flashcard {
-  id String @id @default(cuid())
-  question String
-  answer String
-  lectureId String
-  lecture Lecture @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  id             String    @id @default(cuid())
+  question       String
+  answer         String
+  lectureId      String
+  lecture        Lecture   @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  /// When to ask again; null until first answered.
+  dueAt          DateTime?
+  intervalDays   Int       @default(0)
+  ease           Float     @default(2.3)
+  reviewCount    Int       @default(0)
+  missCount      Int       @default(0)
+  /// Right answers in a row, counted once per run.
+  rightInARow    Int       @default(0)
+  lastReviewedAt DateTime?
+
+  @@index([lectureId])
 }
 
 model GameSession {
-  id String @id @default(cuid())
-  playedAt DateTime
+  id             String   @id @default(cuid())
+  playedAt       DateTime
   correctAnswers Int
   totalQuestions Int
-  clientRunId String? @unique
-  lectureId String
+  clientRunId    String?  @unique
+  lectureId      String
+  userId         String
+  lecture        Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+  user           User     @relation(fields: [userId], references: [id])
+}
+
+/// A finished run. Replaces GameSession, which stays so old history and older
+/// versions of the app keep working.
+model Run {
+  id             String   @id @default(cuid())
+  clientRunId    String   @unique
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  /// "daily", "lecture" or "exam"
+  mode           String
+  lectureId      String?
+  lecture        Lecture? @relation(fields: [lectureId], references: [id], onDelete: SetNull)
+  examId         String?
+  exam           Exam?    @relation(fields: [examId], references: [id], onDelete: SetNull)
+  correctAnswers Int
+  totalQuestions Int
+  finished       Boolean
+  seconds        Int
+  answerCoins    Int
+  trackCoins     Int
+  bonusCoins     Int
+  playedAt       DateTime
+
+  @@index([userId, playedAt])
+}
+
+/// What one person did on one of their own calendar days ("2027-01-31").
+model StudyDay {
+  id       String  @id @default(cuid())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id])
+  day      String
+  answered Int     @default(0)
+  correct  Int     @default(0)
+  goalMet  Boolean @default(false)
+
+  @@unique([userId, day])
+}
+
+model Unlock {
+  id     String @id @default(cuid())
   userId String
-  lecture Lecture @relation(fields: [lectureId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+  itemId String
+
+  @@unique([userId, itemId])
+}
+
+model Exam {
+  id       String        @id @default(cuid())
+  userId   String
+  user     User          @relation(fields: [userId], references: [id])
+  courseId String
+  course   Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name     String
+  /// Calendar day, "2027-04-20"
+  date     String
+  lectures ExamLecture[]
+  runs     Run[]
+
+  @@index([userId])
+}
+
+model ExamLecture {
+  examId    String
+  exam      Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  lectureId String
+  lecture   Lecture @relation(fields: [lectureId], references: [id], onDelete: Cascade)
+
+  @@id([examId, lectureId])
 }

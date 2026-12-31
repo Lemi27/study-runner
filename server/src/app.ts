@@ -4,7 +4,10 @@ import cors from "cors";
 import { clientIp } from "./lib/clientIp.js";
 import { authRouter } from "./routes/auth.js";
 import { coursesRouter } from "./routes/courses.js";
+import { examsRouter } from "./routes/exams.js";
 import { gameSessionsRouter } from "./routes/gameSessions.js";
+import { meRouter } from "./routes/me.js";
+import { runsRouter } from "./routes/runs.js";
 
 export function createApp() {
   const app = express();
@@ -39,6 +42,9 @@ export function createApp() {
 
   app.use("/auth", authRouter);
   app.use("/courses", coursesRouter);
+  app.use("/me", meRouter);
+  app.use("/runs", runsRouter);
+  app.use("/exams", examsRouter);
   app.use("/game-sessions", gameSessionsRouter);
 
   app.use((_req, res) => {
