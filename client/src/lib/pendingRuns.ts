@@ -4,14 +4,28 @@ import { api, ApiError, readToken } from "./api";
 // removed once the server has answered. If the login expired mid-run, or the
 // phone is offline, the run waits here and is sent after the next login. The
 // server ignores repeats of the same clientRunId.
+//
+// A run still being played is stored too, as a draft, so closing the app loses
+// nothing. Drafts wait until the run is over, since only the first copy counts.
 
 const KEY = "pendingRuns";
+const REJECTED_KEY = "rejectedRuns";
+const ABANDONED_AFTER = 10 * 60_000;
+/** Sent on window when stored runs reach the server. */
+export const RUNS_SAVED = "runs-saved";
 
 export type PendingRun = {
   userId: string;
   path: string;
   body: { clientRunId: string } & Record<string, unknown>;
+  /** When a run still being played was last stored. */
+  draftAt?: number;
 };
+
+/** The run being played on this page, whose draft must not be sent. */
+let playing: string | null = null;
+/** Stands in for the device's storage when it is full or blocked. */
+let memory: PendingRun[] | null = null;
 
 export function userIdFromToken(token: string | null): string | null {
   try {
@@ -24,6 +38,7 @@ export function userIdFromToken(token: string | null): string | null {
 }
 
 export function readPending(): PendingRun[] {
+  if (memory !== null) return memory;
   try {
     const runs = JSON.parse(localStorage.getItem(KEY) ?? "[]");
     return Array.isArray(runs) ? runs : [];
@@ -33,7 +48,12 @@ export function readPending(): PendingRun[] {
 }
 
 function writePending(runs: PendingRun[]) {
-  localStorage.setItem(KEY, JSON.stringify(runs));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(runs));
+    memory = null;
+  } catch {
+    memory = runs;
+  }
 }
 
 function remove(clientRunId: string) {
@@ -47,11 +67,37 @@ export function newRunId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function storeRun(userId: string, path: string, body: PendingRun["body"]) {
-  const others = readPending().filter(
-    (r) => r.body.clientRunId !== body.clientRunId,
+export function storeRun(
+  userId: string,
+  path: string,
+  body: PendingRun["body"],
+  { draft = false } = {},
+) {
+  const others = readPending().filter((r) => r.body.clientRunId !== body.clientRunId);
+  playing = draft ? body.clientRunId : null;
+  writePending([...others, { userId, path, body, ...(draft && { draftAt: Date.now() }) }]);
+}
+
+/** The player left mid-run: what they answered is now the whole run. */
+export function endDraft(clientRunId: string) {
+  playing = null;
+  writePending(
+    readPending().map((r) =>
+      r.body.clientRunId === clientRunId ? { userId: r.userId, path: r.path, body: r.body } : r,
+    ),
   );
-  writePending([...others, { userId, path, body }]);
+}
+
+/** The server read the run and refused it, so sending it again can't help. */
+export const isRejected = (err: unknown) => err instanceof ApiError && err.status === 400;
+
+function setAside(run: PendingRun) {
+  try {
+    const before = JSON.parse(localStorage.getItem(REJECTED_KEY) ?? "[]");
+    localStorage.setItem(REJECTED_KEY, JSON.stringify([...before, run].slice(-20)));
+  } catch {
+    // Only kept to help find out what went wrong.
+  }
 }
 
 async function send<T>(run: PendingRun): Promise<T> {
@@ -60,8 +106,8 @@ async function send<T>(run: PendingRun): Promise<T> {
     remove(run.body.clientRunId);
     return saved;
   } catch (err) {
-    // 400/404 can never succeed later (say, the lecture was deleted).
-    if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
+    if (isRejected(err)) {
+      setAside(run);
       remove(run.body.clientRunId);
     }
     throw err;
@@ -74,21 +120,36 @@ export async function sendStoredRun<T>(clientRunId: string): Promise<T | null> {
   return run ? send<T>(run) : null;
 }
 
-/** Sends everything the current user has waiting. Returns how many were saved. */
-export async function flushPending(): Promise<number> {
+function isReady({ body, draftAt }: PendingRun) {
+  if (draftAt === undefined) return true;
+  // Another tab may still be playing a recent draft.
+  return body.clientRunId !== playing && Date.now() - draftAt > ABANDONED_AFTER;
+}
+
+async function flush(): Promise<number> {
   const userId = userIdFromToken(readToken());
   let saved = 0;
+  if (userId === null) return saved;
   for (const run of readPending()) {
-    if (run.userId !== userId) continue;
+    if (run.userId !== userId || !isReady(run)) continue;
     try {
       await send(run);
       saved++;
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 400 || err.status === 404)) {
-        continue;
-      }
+      // 404: this server doesn't know that kind of run, but may know the next.
+      if (isRejected(err) || (err instanceof ApiError && err.status === 404)) continue;
       break;
     }
   }
+  if (saved > 0 && typeof window !== "undefined") window.dispatchEvent(new Event(RUNS_SAVED));
   return saved;
+}
+
+let flushing: Promise<number> | null = null;
+/** Sends everything the current user has waiting. Returns how many were saved. */
+export function flushPending(): Promise<number> {
+  flushing ??= flush().finally(() => {
+    flushing = null;
+  });
+  return flushing;
 }

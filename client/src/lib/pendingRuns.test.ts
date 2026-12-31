@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { setExpiredListener, writeToken } from "./api";
-import { flushPending, readPending, sendStoredRun, storeRun } from "./pendingRuns";
+import { endDraft, flushPending, readPending, sendStoredRun, storeRun } from "./pendingRuns";
 
 const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -35,7 +35,7 @@ it("keeps a run when the login has expired, then sends it after login", async ()
   expect(readPending()).toHaveLength(0);
 });
 
-it("keeps runs through outages but drops ones that can never be saved", async () => {
+it("keeps runs through outages and sets aside ones the server refuses", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
   expect(await flushPending()).toBe(0);
   expect(readPending()).toHaveLength(1);
@@ -44,7 +44,11 @@ it("keeps runs through outages but drops ones that can never be saved", async ()
   expect(readPending()).toHaveLength(1);
   reply(404);
   await flushPending();
+  expect(readPending()).toHaveLength(1);
+  reply(400);
+  await flushPending();
   expect(readPending()).toHaveLength(0);
+  expect(JSON.parse(store.get("rejectedRuns")!)).toHaveLength(1);
 });
 
 it("never sends one person's run from another person's account", async () => {
@@ -52,4 +56,32 @@ it("never sends one person's run from another person's account", async () => {
   reply(201);
   expect(await flushPending()).toBe(0);
   expect(readPending()).toHaveLength(1);
+});
+
+it("holds a run being played until it ends or is left behind", async () => {
+  reply(201);
+  await flushPending();
+  const draft = { clientRunId: "r2", answers: [1] };
+  storeRun("ana", "/runs", draft, { draft: true });
+  expect(await flushPending()).toBe(0);
+  endDraft("r2");
+  expect(await flushPending()).toBe(1);
+
+  // The app was closed mid-run. Another page load finds the old draft.
+  store.set("pendingRuns", JSON.stringify([{ userId: "ana", path: "/runs", body: draft, draftAt: Date.now() }]));
+  expect(await flushPending()).toBe(0);
+  store.set("pendingRuns", JSON.stringify([{ userId: "ana", path: "/runs", body: draft, draftAt: Date.now() - 3_600_000 }]));
+  expect(await flushPending()).toBe(1);
+});
+
+it("still sends a run when the device's storage is full", async () => {
+  const { setItem } = localStorage;
+  localStorage.setItem = () => {
+    throw new Error("full");
+  };
+  storeRun("ana", "/runs", { clientRunId: "r3" });
+  localStorage.setItem = setItem;
+  reply(201);
+  await sendStoredRun("r3");
+  expect(readPending().map((r) => r.body.clientRunId)).toEqual(["r1"]);
 });

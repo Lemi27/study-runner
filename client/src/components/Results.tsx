@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "../context/AuthContext";
 import type { RunResult } from "../game/RunStage";
+import { primeSound } from "../game/sound";
 import { errorMessage } from "../lib/api";
-import { localDay } from "../lib/days";
-import { sendStoredRun, storeRun } from "../lib/pendingRuns";
+import { flushPending, isRejected, sendStoredRun } from "../lib/pendingRuns";
 import type { RunCard, SavedRun } from "../types";
 import { CoinIcon } from "./CoinIcon";
 import { ErrorLine, Key, KeyLink } from "./ui";
@@ -11,49 +10,40 @@ import { Week } from "./Week";
 
 type ResultsProps = {
   runId: string;
-  mode: string;
-  id: string | undefined;
   cards: RunCard[];
   result: RunResult;
   doneTo: string;
   onPlayAgain: () => void;
 };
 
-export function Results({ runId, mode, id, cards, result, doneTo, onPlayAgain }: ResultsProps) {
-  const { userId } = useAuth();
+export function Results({ runId, cards, result, doneTo, onPlayAgain }: ResultsProps) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedRun | null>(null);
   const { reviews } = result;
   const correct = reviews.filter((r) => r.correct).length;
   const missed = cards.filter((c) => reviews.some((r) => r.cardId === c.id && !r.correct));
 
+  // The run is already stored on the device; this sends it.
   useEffect(() => {
-    if (userId === null) return;
-    storeRun(userId, "/runs", {
-      clientRunId: runId,
-      mode,
-      ...(mode === "lecture" && { lectureId: id }),
-      ...(mode === "exam" && { examId: id }),
-      finished: result.finished,
-      seconds: result.seconds,
-      coins: result.coins,
-      day: localDay(),
-      playedAt: new Date().toISOString(),
-      answers: result.reviews.map(({ cardId, correct }) => ({ cardId, correct })),
-    });
     let gone = false;
     sendStoredRun<SavedRun>(runId).then(
       (answer) => {
         if (!gone && answer) setSaved(answer);
+        void flushPending();
       },
       (err) => {
-        if (!gone) setError(errorMessage(err));
+        if (gone) return;
+        setError(
+          isRejected(err)
+            ? "The server couldn't read this run, so it wasn't counted."
+            : `${errorMessage(err).replace(/\.?$/, ".")} Your run is kept on this device and will be sent later.`,
+        );
       },
     );
     return () => {
       gone = true;
     };
-  }, [userId, runId, mode, id, result]);
+  }, [runId]);
 
   return (
     <div className="notebook pb-36">
@@ -73,9 +63,7 @@ export function Results({ runId, mode, id, cards, result, doneTo, onPlayAgain }:
         </p>
 
         {error && (
-          <ErrorLine>
-            {error.replace(/\.?$/, ".")} Your run is kept on this device and will be sent later.
-          </ErrorLine>
+          <ErrorLine>{error}</ErrorLine>
         )}
         {saved && <Earned saved={saved} />}
 
@@ -107,7 +95,13 @@ export function Results({ runId, mode, id, cards, result, doneTo, onPlayAgain }:
 
       <div className="fixed inset-x-0 bottom-0 border-t-2 border-rule bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-2xl gap-3">
-          <Key onClick={onPlayAgain} className="flex-1">
+          <Key
+            onClick={() => {
+              primeSound();
+              onPlayAgain();
+            }}
+            className="flex-1"
+          >
             Run again
           </Key>
           <KeyLink look="plain" to={doneTo}>

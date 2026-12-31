@@ -1,15 +1,16 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { LoadState } from "../components/LoadState";
 import { Results } from "../components/Results";
 import { KeyLink, Page } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
 import { askable } from "../game/questions";
 import type { RunResult } from "../game/RunStage";
 import type { CharacterId } from "../game/view/character";
 import type { WorldId } from "../game/view/worlds";
 import { api } from "../lib/api";
 import { localDay } from "../lib/days";
-import { newRunId } from "../lib/pendingRuns";
+import { endDraft, flushPending, newRunId, storeRun } from "../lib/pendingRuns";
 import { useLoad } from "../lib/useLoad";
 import type { Home, NextRun } from "../types";
 
@@ -31,8 +32,10 @@ export function Run({ mode }: { mode: RunMode }) {
         ? "/exams"
         : "/";
   const navigate = useNavigate();
+  const { userId } = useAuth();
   const [runId, setRunId] = useState(newRunId);
   const [result, setResult] = useState<RunResult | null>(null);
+  const ended = useRef<string | null>(null);
   const { data, setData, error, retry } = useLoad(
     useCallback(async () => {
       const [next, home] = await Promise.all([
@@ -43,14 +46,41 @@ export function Run({ mode }: { mode: RunMode }) {
     }, [mode, id]),
   );
 
+  const store = useCallback(
+    (run: RunResult, draft: boolean) => {
+      if (userId === null) return;
+      const body = {
+        clientRunId: runId,
+        mode,
+        ...(mode === "lecture" && { lectureId: id }),
+        ...(mode === "exam" && { examId: id }),
+        finished: run.finished,
+        seconds: run.seconds,
+        coins: run.coins,
+        day: localDay(),
+        playedAt: new Date().toISOString(),
+        answers: run.reviews.map(({ cardId, correct }) => ({ cardId, correct })),
+      };
+      storeRun(userId, "/runs", body, { draft });
+    },
+    [userId, runId, mode, id],
+  );
+  // Leaving by the browser's back button still counts what was answered.
+  useEffect(
+    () => () => {
+      if (ended.current === runId) return;
+      endDraft(runId);
+      void flushPending();
+    },
+    [runId],
+  );
+
   if (data === null) return <LoadState error={error} onRetry={retry} />;
 
   if (result !== null) {
     return (
       <Results
         runId={runId}
-        mode={mode}
-        id={id}
         cards={data.cards}
         result={result}
         doneTo={from}
@@ -88,7 +118,12 @@ export function Run({ mode }: { mode: RunMode }) {
         pool={data.pool}
         world={data.home.world as WorldId}
         character={data.home.character as CharacterId}
-        onEnd={setResult}
+        onProgress={(run) => store(run, true)}
+        onEnd={(run) => {
+          ended.current = runId;
+          store(run, false);
+          setResult(run);
+        }}
         onQuit={() => navigate(from)}
       />
     </Suspense>

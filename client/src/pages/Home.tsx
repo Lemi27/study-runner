@@ -1,12 +1,15 @@
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LoadState } from "../components/LoadState";
 import { ErrorLine, Key, Tabs } from "../components/ui";
 import { CoinIcon } from "../components/CoinIcon";
+import { Quietly } from "../components/ErrorBoundary";
 import { Week } from "../components/Week";
 import { useAuth } from "../context/AuthContext";
+import { primeSound } from "../game/sound";
 import { api, errorMessage } from "../lib/api";
 import { countdown, localDay } from "../lib/days";
+import { RUNS_SAVED } from "../lib/pendingRuns";
 import { useLoad } from "../lib/useLoad";
 import type { Course, Home as HomeData } from "../types";
 
@@ -42,6 +45,19 @@ export function Home() {
     useCallback(() => api.get<HomeData>(`/me?day=${localDay()}`), []),
   );
 
+  // The app can stay open for days, so look again whenever it comes back.
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) retry();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener(RUNS_SAVED, refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener(RUNS_SAVED, refresh);
+    };
+  }, [retry]);
+
   if (home === null) return <LoadState error={error} onRetry={retry} />;
 
   async function addDemo() {
@@ -62,7 +78,8 @@ export function Home() {
     setData((h) => h && { ...h, dailyGoal });
     setProblem(null);
     try {
-      await api.patch("/me", { dailyGoal });
+      await api.patch("/me", { dailyGoal, day: localDay() });
+      retry(); // a lower goal may already be reached
     } catch (err) {
       setData(before);
       setProblem(errorMessage(err));
@@ -77,9 +94,11 @@ export function Home() {
         className="relative h-[46svh] max-h-[30rem] min-h-72 overflow-hidden"
         style={{ background: SKIES[home.world] }}
       >
-        <Suspense>
-          <Showcase character={home.character} world={home.world} />
-        </Suspense>
+        <Quietly>
+          <Suspense>
+            <Showcase character={home.character} world={home.world} />
+          </Suspense>
+        </Quietly>
         <div className="absolute inset-x-0 top-0 mx-auto flex max-w-2xl items-start justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))]">
           <h1 className="shout outlined text-4xl">
             Study
@@ -100,7 +119,13 @@ export function Home() {
               {adding ? "Adding the demo course" : "Try the demo course"}
             </Key>
           ) : (
-            <Key onClick={() => navigate("/run")} className="min-h-22 w-full flex-col gap-0.5!">
+            <Key
+              onClick={() => {
+                primeSound();
+                navigate("/run");
+              }}
+              className="min-h-22 w-full flex-col gap-0.5!"
+            >
               <span className="shout text-4xl">Run</span>
               <span className="text-base font-bold">{reason(home)}</span>
             </Key>

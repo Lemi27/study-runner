@@ -44,6 +44,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, []);
 
+  // Runs kept while offline go out as soon as there's a chance.
+  useEffect(() => {
+    const flush = () => {
+      if (!document.hidden) void flushPending();
+    };
+    window.addEventListener("online", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      window.removeEventListener("online", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, []);
+
   async function login(email: string, password: string) {
     const { token: fresh } = await api.post<{ token: string }>("/auth/login", {
       email,

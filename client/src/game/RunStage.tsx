@@ -27,6 +27,8 @@ type RunStageProps = {
   character: CharacterId;
   /** Called once, when the run ends or the player stops after answering. */
   onEnd: (result: RunResult) => void;
+  /** Called after each answer, and when the app is hidden, with the run so far. */
+  onProgress: (soFar: RunResult) => void;
   /** Called when the player leaves before answering anything. */
   onQuit: () => void;
 };
@@ -84,10 +86,19 @@ function readHud(game: Game, hints: boolean): Hud {
   };
 }
 
+function soFar(game: Game): RunResult {
+  return {
+    finished: game.phase === "finished",
+    reviews: [...game.deck.reviews],
+    coins: game.coinsCollected,
+    seconds: Math.round(game.runTime),
+  };
+}
+
 const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** One run, full screen: the 3D world, the dashboard over it, and questions. */
-export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunStageProps) {
+export function RunStage({ cards, pool, world, character, onEnd, onProgress, onQuit }: RunStageProps) {
   const stage = useRef<HTMLDivElement>(null);
   const [game] = useState(() => new Game({ cards, pool, random: Math.random }));
   const [sound] = useState(() => new Sound());
@@ -100,17 +111,19 @@ export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunSt
   const [focus, setFocus] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const live = useRef({ paused: false, focus: null as number | null });
-  const finish = useRef(onEnd);
+  const [watch] = useState(() => new FrameWatch());
+  const callbacks = useRef({ onEnd, onProgress });
 
   useEffect(() => {
-    finish.current = onEnd;
-  }, [onEnd]);
+    callbacks.current = { onEnd, onProgress };
+  }, [onEnd, onProgress]);
   useEffect(() => {
     live.current = { paused: paused || resuming > 0, focus };
   }, [paused, resuming, focus]);
 
   const pause = useCallback(() => {
     if (game.ended) return;
+    if (game.deck.reviews.length > 0) callbacks.current.onProgress(soFar(game));
     setResuming(0);
     setPaused(true);
     sound.pause();
@@ -119,12 +132,7 @@ export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunSt
   // Answers already given still count as studying, so they are kept.
   function stop() {
     if (game.deck.reviews.length === 0) return onQuit();
-    onEnd({
-      finished: false,
-      reviews: game.deck.reviews,
-      coins: game.coinsCollected,
-      seconds: Math.round(game.runTime),
-    });
+    onEnd(soFar(game));
   }
 
   const resume = useCallback(() => {
@@ -176,16 +184,25 @@ export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunSt
       setFailed(true);
       return;
     }
-    const watch = new FrameWatch();
-    const resize = new ResizeObserver(() => view.resize(host.clientWidth, host.clientHeight));
+    // Resizing clears the canvas, and nothing else redraws it during a pause.
+    const fit = () => {
+      view.resize(host.clientWidth, host.clientHeight);
+      view.render(game, 0);
+    };
+    const resize = new ResizeObserver(fit);
     resize.observe(host);
-    view.resize(host.clientWidth, host.clientHeight);
+    fit();
+    // The phone can take the graphics away, usually while the app is hidden.
+    canvas.addEventListener("webglcontextlost", pause);
+    canvas.addEventListener("webglcontextrestored", fit);
 
     let frame = 0;
     let last = performance.now();
     let shown = "";
     let endedFor = 0;
     let sent = false;
+    let answers = game.deck.reviews.length;
+    let change: Quality | null = null;
 
     function loop(now: number) {
       frame = requestAnimationFrame(loop);
@@ -203,6 +220,11 @@ export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunSt
       view.react(events, game);
       view.render(game, dt);
 
+      if (game.deck.reviews.length > answers) {
+        answers = game.deck.reviews.length;
+        callbacks.current.onProgress(soFar(game));
+      }
+
       const hud = readHud(game, hints);
       const key = JSON.stringify(hud);
       if (key !== shown) {
@@ -219,16 +241,12 @@ export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunSt
           } catch {
             // The hints will simply show again.
           }
-          finish.current({
-            finished: game.phase === "finished",
-            reviews: game.deck.reviews,
-            coins: game.coinsCollected,
-            seconds: Math.round(game.runTime),
-          });
+          callbacks.current.onEnd(soFar(game));
         }
       }
-      const lighter = watch.frame(elapsed, quality);
-      if (lighter !== null) setQuality(lighter);
+      // Rebuilding the picture takes a moment, so it waits for a question.
+      if (change === null) change = watch.frame(elapsed, quality);
+      else if (game.phase === "question") setQuality(change);
     }
     frame = requestAnimationFrame(loop);
     if (import.meta.env.DEV) Object.assign(window, { run: { game, view } });
@@ -236,10 +254,12 @@ export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunSt
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
+      canvas.removeEventListener("webglcontextlost", pause);
+      canvas.removeEventListener("webglcontextrestored", fit);
       view.dispose();
       canvas.remove();
     };
-  }, [game, sound, world, character, quality, hints]);
+  }, [game, sound, watch, pause, world, character, quality, hints]);
 
   useEffect(() => {
     sound.unlock();
@@ -284,12 +304,14 @@ export function RunStage({ cards, pool, world, character, onEnd, onQuit }: RunSt
       sound.unlock();
       if (!live.current.paused) sound.startMusic();
     };
-    host.addEventListener("pointerdown", wake);
+    // iPhones count a tap when the finger lifts, not when it lands.
+    const taps = ["pointerdown", "pointerup", "touchend"] as const;
+    for (const tap of taps) host.addEventListener(tap, wake);
     const stop = listenForSwipes(host, (move) => {
       if (!live.current.paused) game.move(move);
     });
     return () => {
-      host.removeEventListener("pointerdown", wake);
+      for (const tap of taps) host.removeEventListener(tap, wake);
       stop();
     };
   }, [game, sound]);
