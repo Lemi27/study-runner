@@ -1,7 +1,7 @@
 export type Item = { id: string; kind: "character" | "world"; price: number };
 
-// Prices suit roughly 350 to 400 coins a day: the first unlock comes on day
-// one, the last after about seven weeks.
+// Prices suit roughly 300 to 370 coins a day: the first unlock comes on day
+// one, the last after about eight weeks.
 export const ITEMS: Item[] = [
   { id: "rubi", kind: "character", price: 0 },
   { id: "stub", kind: "character", price: 300 },

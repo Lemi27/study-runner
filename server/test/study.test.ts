@@ -103,7 +103,7 @@ describe("streak", () => {
 it("pays for answers, not for dodging", () => {
   const run = Array.from({ length: 12 }, (_, i) => ({ cardId: `${i}`, correct: true }));
   expect(answerCoins(run)).toBe(240);
-  expect(trackCoins(5000, run)).toBe(100);
+  expect(trackCoins(5000, run)).toBe(60);
   expect(trackCoins(80, [{ cardId: "a", correct: false }])).toBe(0);
   // Missing on purpose never beats knowing it.
   const recovered = [{ cardId: "a", correct: false }, { cardId: "a", correct: true }];

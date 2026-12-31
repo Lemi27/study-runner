@@ -6,7 +6,7 @@ const REPEAT = 5; // already right in this run; small decks go round again
 const FINISH = 30;
 export const GOAL_BONUS = 50;
 /** Coins on the road can never outweigh studying. */
-const TRACK_LIMIT = 100;
+const TRACK_LIMIT = 60;
 const FINISH_MINIMUM = 6;
 
 export function answerCoins(answers: Answer[]): number {
@@ -26,8 +26,8 @@ export function answerCoins(answers: Answer[]): number {
 }
 
 export function trackCoins(pickedUp: number, answers: Answer[]): number {
-  // At most half of what the answers earned, so skipping study never pays.
-  return Math.min(pickedUp, TRACK_LIMIT, Math.floor(answerCoins(answers) / 2));
+  // At most a quarter of what the answers earned, so skipping study never pays.
+  return Math.min(pickedUp, TRACK_LIMIT, Math.floor(answerCoins(answers) / 4));
 }
 
 export function finishCoins(finished: boolean, answers: Answer[]): number {
