@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RunResult } from "../game/RunStage";
+import { isShort } from "../game/questions";
 import { primeSound } from "../game/sound";
 import { errorMessage } from "../lib/api";
 import { flushPending, isRejected, sendStoredRun } from "../lib/pendingRuns";
@@ -76,7 +77,7 @@ export function Results({ runId, cards, result, doneTo, onPlayAgain }: ResultsPr
                 const picks = [...new Set(mine.filter((r) => !r.correct).map((r) => r.chosen))];
                 return (
                   <li key={card.id} className="py-4 break-words">
-                    <p>{card.question}</p>
+                    <p className={`${isShort(card.question) ? "text-2xl" : ""}`}>{card.question}</p>
                     <p className="mt-1 text-xl font-black text-mat-dark">{card.answer}</p>
                     <p className="mt-1.5 text-sm text-ink-soft">
                       You picked <span className="line-through">{picks.join(", ")}</span>

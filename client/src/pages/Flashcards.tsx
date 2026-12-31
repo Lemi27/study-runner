@@ -4,7 +4,7 @@ import { CardFields } from "../components/CardFields";
 import { LoadState } from "../components/LoadState";
 import { Rename } from "../components/Rename";
 import { ErrorLine, Key, KeyLink, Page, Quiet } from "../components/ui";
-import { askable } from "../game/questions";
+import { askable, isShort } from "../game/questions";
 import { api, errorMessage } from "../lib/api";
 import { daysBetween, localDay } from "../lib/days";
 import type { Draft } from "../lib/importCards";
@@ -150,7 +150,7 @@ export function Flashcards() {
               return (
                 <li key={card.id} className="flex items-start justify-between gap-3 py-3">
                   <div className="min-w-0 break-words">
-                    <p>{card.question}</p>
+                    <p className={`${isShort(card.question) ? "text-2xl" : ""}`}>{card.question}</p>
                     <p className="text-lg font-black">{card.answer}</p>
                     <p className={`text-sm font-bold ${tone}`}>{text}</p>
                   </div>

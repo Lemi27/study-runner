@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Gate } from "./game";
+import { isShort } from "./questions";
 import { DOOR_COLORS, DOOR_LETTERS } from "./view/gate";
 
 type QuestionPanelProps = {
@@ -51,7 +52,7 @@ export function QuestionPanel({ gate, missed, lives, focus, onAnswer, onCarryOn 
       aria-modal
       aria-label={missed ? "The right answer" : "Question"}
     >
-      <p ref={text} tabIndex={-1} className={`text-center outline-none font-bold text-balance break-words ${question.length <= 12 ? "text-5xl" : textSize(question, "text-2xl", "text-xl", "text-lg")}`}>
+      <p ref={text} tabIndex={-1} className={`text-center outline-none font-bold text-balance break-words ${isShort(question) ? "text-5xl" : textSize(question, "text-2xl", "text-xl", "text-lg")}`}>
         {question}
       </p>
       {missed ? (

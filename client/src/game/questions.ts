@@ -10,6 +10,9 @@ export type Card = {
   wrong?: string[][];
 };
 
+/** Sums and single words. Shown larger, so signs like ² stay easy to read. */
+export const isShort = (question: string) => question.length <= 12;
+
 /** Two texts that read the same to a person count as the same. */
 export function normalise(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.\s]+$/, "");
