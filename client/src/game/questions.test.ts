@@ -72,6 +72,19 @@ describe("answer options", () => {
     expect(numeric).toBeGreaterThan(140);
   });
 
+  it("uses the wrong answers a card brings before any others", () => {
+    const sum = { ...card("0", "424"), wrong: [["414", "432"], ["432", "434"], ["424", "414"]] };
+    const pool = [sum, ...["7", "12", "9", "61"].map((a, i) => card(`${i + 1}`, a))];
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) {
+      const options = buildOptions(sum, pool, seededRandom(seed));
+      expect(new Set(options).size).toBe(3);
+      expect(options).toContain("424");
+      options.forEach((o) => seen.add(o));
+    }
+    expect([...seen].sort()).toEqual(["414", "424", "432", "434"]);
+  });
+
   it("only asks cards that have a possible wrong answer", () => {
     const ask = (...list: Card[]) => askable(list, list).length;
     expect(ask()).toBe(0);

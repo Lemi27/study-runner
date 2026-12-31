@@ -68,9 +68,16 @@ export type RunCard = {
   lectureId: string;
   courseId: string;
   source: string;
+  wrong?: string[][];
 };
 
-export type NextRun = { title: string; cards: RunCard[]; pool: RunCard[] };
+export type NextRun = {
+  title: string;
+  /** The cards are in the order to ask them. */
+  inOrder?: boolean;
+  cards: RunCard[];
+  pool: RunCard[];
+};
 
 export type SavedRun = {
   run: { answerCoins: number; trackCoins: number; bonusCoins: number };

@@ -27,6 +27,8 @@ type RunStageProps = {
   character: CharacterId;
   /** A demo visitor's first run: a question after five seconds. */
   quickStart?: boolean;
+  /** Ask the cards as listed instead of shuffling. */
+  inOrder?: boolean;
   /** Called once, when the run ends or the player stops after answering. */
   onEnd: (result: RunResult) => void;
   /** Called after each answer, and when the app is hidden, with the run so far. */
@@ -105,9 +107,9 @@ function soFar(game: Game): RunResult {
 const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** One run, full screen: the 3D world, the dashboard over it, and questions. */
-export function RunStage({ cards, pool, world, character, quickStart = false, onEnd, onProgress, onClose, onQuit }: RunStageProps) {
+export function RunStage({ cards, pool, world, character, quickStart = false, inOrder, onEnd, onProgress, onClose, onQuit }: RunStageProps) {
   const stage = useRef<HTMLDivElement>(null);
-  const [game] = useState(() => new Game({ cards, pool, random: Math.random, quickStart }));
+  const [game] = useState(() => new Game({ cards, pool, random: Math.random, quickStart, inOrder }));
   const [sound] = useState(() => new Sound());
   const [quality, setQuality] = useState<Quality>(savedQuality);
   const [hints] = useState(() => quickStart || runsPlayed() < 2);

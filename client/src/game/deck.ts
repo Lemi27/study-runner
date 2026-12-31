@@ -22,11 +22,11 @@ export class Deck {
   private readonly planned: number;
   private readonly random: Random;
 
-  constructor(cards: readonly Card[], random: Random, length = RUN_LENGTH) {
+  constructor(cards: readonly Card[], random: Random, length = RUN_LENGTH, inOrder = false) {
     this.random = random;
     this.planned = Math.min(length, Math.max(cards.length, 1) * 3);
     for (let round = 0; this.queue.length < this.planned; round++) {
-      const next = shuffled(cards, random);
+      const next = inOrder ? [...cards] : shuffled(cards, random);
       const last = this.queue.at(-1)?.card;
       if (next.length > 1 && next[0] === last) next.push(next.shift()!);
       for (const card of next) this.queue.push({ card, filler: round > 0 });

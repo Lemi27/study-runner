@@ -93,10 +93,12 @@ export class Game {
     length?: number;
     /** Puts the first question about five seconds in. */
     quickStart?: boolean;
+    /** Asks the cards as listed instead of shuffling. */
+    inOrder?: boolean;
   }) {
     this.random = options.random;
     this.pool = options.pool;
-    this.deck = new Deck(options.cards, options.random, options.length);
+    this.deck = new Deck(options.cards, options.random, options.length, options.inOrder);
     this.layOut(options.quickStart ? 22 : 26, options.quickStart);
   }
 

@@ -62,6 +62,30 @@ describe("a quick start", () => {
   });
 });
 
+describe("a set order", () => {
+  it("asks the cards as listed, and still brings a miss back soon", () => {
+    const list = cards(12);
+    const order = (deck: Deck, miss?: string) => {
+      const asked: string[] = [];
+      while (deck.current !== null) {
+        const { id, answer } = deck.current;
+        deck.answer(id === miss && !asked.includes(id) ? "nope" : answer);
+        asked.push(id);
+      }
+      return asked;
+    };
+    const ids = list.map((c) => c.id);
+    for (let seed = 0; seed < 50; seed++) {
+      expect(order(new Deck(list, seededRandom(seed), 12, true))).toEqual(ids);
+      const asked = order(new Deck(list, seededRandom(seed), 12, true), "c4");
+      const again = asked.lastIndexOf("c4");
+      expect(again).toBeGreaterThanOrEqual(6);
+      expect(again).toBeLessThanOrEqual(8);
+      expect(asked.filter((_, i) => i !== again)).toEqual(ids);
+    }
+  });
+});
+
 describe("obstacles", () => {
   it("can always be survived, from the first stretch to the fastest", () => {
     let jumps = 0;

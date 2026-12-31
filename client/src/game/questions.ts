@@ -1,4 +1,4 @@
-import { shuffled, type Random } from "./random";
+import { pick, shuffled, type Random } from "./random";
 
 export type Card = {
   id: string;
@@ -6,6 +6,8 @@ export type Card = {
   answer: string;
   lectureId?: string;
   courseId?: string;
+  /** Sets of wrong answers made for this card. One is used instead of the pool. */
+  wrong?: string[][];
 };
 
 /** Two texts that read the same to a person count as the same. */
@@ -41,6 +43,9 @@ export function wrongAnswers(
   for (const other of pool) {
     if (normalise(other.question) === question) seen.add(normalise(other.answer));
   }
+
+  const given = (card.wrong ?? []).filter((set) => set.length >= count && !set.some((a) => seen.has(normalise(a))));
+  if (given.length > 0) return pick(given, random).slice(0, count);
 
   const candidates: { answer: string; score: number }[] = [];
   for (const other of pool) {
