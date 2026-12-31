@@ -13,6 +13,21 @@ function readMuted(): boolean {
   }
 }
 
+// One audio context for the whole visit: iPhones only start one from a tap, and
+// the tap that opens a run comes before the run's own Sound exists.
+let shared: AudioContext | null = null;
+
+/** Starts audio. Call it from a tap or key press. */
+export function primeSound(): AudioContext | null {
+  const Context =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Context) return null;
+  shared ??= new Context();
+  if (shared.state !== "running") shared.resume().catch(() => {});
+  return shared;
+}
+
 const note = (semitones: number) => 220 * 2 ** (semitones / 12);
 
 // Four bars: C, G, Am, F, as steps above A3
@@ -46,15 +61,8 @@ export class Sound {
 
   /** Browsers only allow sound after a tap or key press; call this from one. */
   unlock() {
-    if (this.context !== null) {
-      if (this.context.state !== "running") void this.context.resume();
-      return;
-    }
-    const Context =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Context) return;
-    const context = new Context();
+    const context = primeSound();
+    if (context === null || this.context !== null) return;
     this.context = context;
     this.master = context.createGain();
     this.master.gain.value = this.muted ? 0 : 0.8;
@@ -161,7 +169,8 @@ export class Sound {
   }
 
   play(event: GameEvent["type"] | "press") {
-    if (this.context === null || this.muted) return;
+    // Sounds queued before audio starts would all play at once when it does.
+    if (this.context?.state !== "running" || this.muted) return;
     const t = this.context.currentTime;
     const out = this.master;
     switch (event) {
@@ -210,7 +219,8 @@ export class Sound {
 
   dispose() {
     this.stopMusic();
-    void this.context?.close();
+    if (this.context === null) return;
+    this.master.disconnect();
     this.context = null;
   }
 }

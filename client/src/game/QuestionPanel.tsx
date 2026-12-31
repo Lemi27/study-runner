@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Gate } from "./game";
 import { DOOR_COLORS, DOOR_LETTERS } from "./view/gate";
 
@@ -37,6 +37,9 @@ export function QuestionPanel({ gate, missed, lives, focus, onAnswer, onCarryOn 
     const timer = window.setTimeout(() => setReady(true), 300);
     return () => window.clearTimeout(timer);
   }, []);
+  // Screen readers start reading from here; keyboards tab on to the answers.
+  const text = useRef<HTMLParagraphElement>(null);
+  useEffect(() => text.current?.focus({ preventScroll: true }), []);
 
   const { question, answer } = gate.card;
   const right = gate.options.indexOf(answer);
@@ -45,9 +48,10 @@ export function QuestionPanel({ gate, missed, lives, focus, onAnswer, onCarryOn 
       data-panel
       className="rise absolute inset-x-0 bottom-0 mx-auto max-h-[66svh] max-w-2xl touch-pan-y overflow-y-auto rounded-t-[1.75rem] bg-white px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink sm:bottom-6 sm:rounded-[1.75rem] sm:px-7 sm:pb-7"
       role="dialog"
+      aria-modal
       aria-label={missed ? "The right answer" : "Question"}
     >
-      <p className={`text-center font-bold text-balance break-words ${textSize(question, "text-2xl", "text-xl", "text-lg")}`}>
+      <p ref={text} tabIndex={-1} className={`text-center outline-none font-bold text-balance break-words ${textSize(question, "text-2xl", "text-xl", "text-lg")}`}>
         {question}
       </p>
       {missed ? (
