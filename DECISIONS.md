@@ -57,3 +57,16 @@ The big choices behind the overhaul, newest phase last.
   ever roll back. History shows both.
 - **Installable without extra packages:** a manifest and a small hand-written
   service worker that stores the app's files, never your data.
+
+## Phase 4: fast card entry
+
+- **`question :: answer`, one per line,** is the format the AI prompt asks for:
+  easy for an AI to get right and easy to fix by hand. The importer also reads
+  Quizlet exports, tables, Q:/A: pairs and "term - meaning" lists.
+- **Nothing disappears silently.** Lines that weren't cards are listed, and
+  repeats are counted.
+- **A bulk save is all or nothing,** so a failure never leaves half a lecture.
+- **An unfinished import is kept on the phone,** because switching to an AI app
+  can make the browser reload the page.
+- **Rename and delete sit at the foot of each page,** not in every list row,
+  where a thumb could hit them by accident.

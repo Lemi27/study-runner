@@ -8,10 +8,11 @@ Branch: `overhaul`. Plan: five phases, tagged `phase-1` to `phase-5`.
   expired login)
 - Phase 2: the 3D game
 - Phase 3: daily and exam runs, spaced repetition, streak, coins, locker, install
+- Phase 4: bulk import, AI prompt, editing everywhere
 
 ## Next
 
-- Phase 4: bulk import, AI prompt, editing
+- Phase 5: restyle the remaining pages, final review, README
 
 ## Known problems
 

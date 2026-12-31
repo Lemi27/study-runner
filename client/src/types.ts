@@ -8,6 +8,8 @@ export type Lecture = {
   id: string;
   name: string | null;
   courseId: string;
+  /** Present in a course's list of lectures. */
+  flashcardCount?: number;
 };
 
 export type Flashcard = {
@@ -15,6 +17,9 @@ export type Flashcard = {
   question: string;
   answer: string;
   lectureId: string;
+  dueAt: string | null;
+  missCount: number;
+  rightInARow: number;
 };
 
 export type PastRun = {

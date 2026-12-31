@@ -1,163 +1,193 @@
 import { useCallback, useState, type SubmitEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { CardFields } from "../components/CardFields";
 import { LoadState } from "../components/LoadState";
+import { Rename } from "../components/Rename";
+import { ErrorLine, Key, KeyLink, Page, Quiet } from "../components/ui";
+import { askable } from "../game/questions";
 import { api, errorMessage } from "../lib/api";
+import { daysBetween, localDay } from "../lib/days";
+import type { Draft } from "../lib/importCards";
 import { useLoad } from "../lib/useLoad";
-import type { Flashcard, Lecture } from "../types";
+import type { Course, Flashcard, Lecture } from "../types";
 
+const EMPTY: Draft = { question: "", answer: "" };
+
+/** Where a card stands, in a few words. */
+function standing(card: Flashcard): { text: string; tone: string } {
+  if (card.dueAt === null) return { text: "New", tone: "text-blue-dark" };
+  if (card.missCount > 0 && card.rightInARow < 2) return { text: "Shaky", tone: "text-coral-dark" };
+  const days = daysBetween(localDay(), localDay(new Date(card.dueAt)));
+  if (days <= 0) return { text: "Due", tone: "text-ink" };
+  return { text: days === 1 ? "Back tomorrow" : `Back in ${days} days`, tone: "text-mat-dark" };
+}
+
+/** One lecture: run it, import into it, and edit its cards. */
 export function Flashcards() {
-  const { courseId, lectureId } = useParams<{
-    courseId: string;
-    lectureId: string;
-  }>();
+  const { courseId, lectureId } = useParams<{ courseId: string; lectureId: string }>();
+  const navigate = useNavigate();
+  const imported = (useLocation().state as { imported?: number } | null)?.imported;
   const base = `/courses/${courseId}/lectures/${lectureId}`;
-  const lectureLoad = useLoad(
-    useCallback(() => api.get<Lecture>(base), [base]),
+  const { data, setData, error, retry } = useLoad(
+    useCallback(async () => {
+      const [course, lecture, cards] = await Promise.all([
+        api.get<Course>(`/courses/${courseId}`),
+        api.get<Lecture>(base),
+        api.get<Flashcard[]>(`${base}/flashcards`),
+      ]);
+      return { course, lecture, cards };
+    }, [courseId, base]),
   );
-  const cardsLoad = useLoad(
-    useCallback(() => api.get<Flashcard[]>(`${base}/flashcards`), [base]),
-  );
-  const lecture = lectureLoad.data;
-  const { data: flashcards, setData: setFlashcards } = cardsLoad;
-  const [newQuestion, setNewQuestion] = useState("");
-  const [newAnswer, setNewAnswer] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState(EMPTY);
+  const [editing, setEditing] = useState<(Draft & { id: string }) | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  async function handleAddFlashcard(e: SubmitEvent) {
+  if (data === null) return <LoadState error={error} onRetry={retry} />;
+  const { course, lecture, cards } = data;
+  const setCards = (update: (cards: Flashcard[]) => Flashcard[]) =>
+    setData((d) => d && { ...d, cards: update(d.cards) });
+
+  async function attempt(work: () => Promise<void>) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await work();
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function add(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (newQuestion.trim() === "" || newAnswer.trim() === "") {
-      setError("Both a question and an answer are required");
-      return;
-    }
-
-    setError(null);
-    try {
-      const flashcard = await api.post<Flashcard>(
-        `/courses/${courseId}/lectures/${lectureId}/flashcards`,
-        { question: newQuestion, answer: newAnswer },
-      );
-      setFlashcards((prev) => [...(prev ?? []), flashcard]);
-      setNewQuestion("");
-      setNewAnswer("");
-    } catch (err) {
-      setError(errorMessage(err));
-    }
+    const form = e.currentTarget;
+    void attempt(async () => {
+      const card = await api.post<Flashcard>(`${base}/flashcards`, draft);
+      setCards((all) => [...all, card]);
+      setDraft(EMPTY);
+      form.querySelector("textarea")?.focus();
+    });
   }
 
-  async function handleDeleteFlashcard(id: string) {
-    if (!window.confirm("Delete this flashcard?")) {
-      return;
-    }
-
-    setError(null);
-    try {
-      await api.delete(
-        `/courses/${courseId}/lectures/${lectureId}/flashcards/${id}`,
-      );
-      setFlashcards((prev) => (prev ?? []).filter((f) => f.id !== id));
-    } catch (err) {
-      setError(errorMessage(err));
-    }
+  function saveEdit(e: SubmitEvent) {
+    e.preventDefault();
+    const { id, question, answer } = editing!;
+    void attempt(async () => {
+      const saved = await api.patch<Flashcard>(`${base}/flashcards/${id}`, { question, answer });
+      setCards((all) => all.map((c) => (c.id === id ? saved : c)));
+      setEditing(null);
+    });
   }
 
-  const [revealedFlashcards, setRevealedFlashcards] = useState<Set<string>>(
-    new Set<string>(),
-  );
-
-  function toggleReveal(id: string) {
-    const copyRevealed = new Set<string>(revealedFlashcards);
-    if (copyRevealed.has(id)) {
-      copyRevealed.delete(id);
-    } else {
-      copyRevealed.add(id);
-    }
-    setRevealedFlashcards(copyRevealed);
+  function remove(id: string) {
+    if (!window.confirm("Delete this flashcard?")) return;
+    void attempt(async () => {
+      await api.delete(`${base}/flashcards/${id}`);
+      setCards((all) => all.filter((c) => c.id !== id));
+      setEditing(null);
+    });
   }
 
-  if (lecture === null || flashcards === null) {
-    return (
-      <LoadState
-        error={lectureLoad.error ?? cardsLoad.error}
-        onRetry={() => {
-          lectureLoad.retry();
-          cardsLoad.retry();
-        }}
-      />
-    );
-  }
-
+  const ready = askable(cards, cards).length > 0;
   return (
-    <div className="mx-auto max-w-lg p-8">
-      <Link
-        to={`/courses/${courseId}`}
-        className="text-sm text-gray-500 underline"
-      >
-        ← {lecture.name ?? "Untitled lecture"}
-      </Link>
-      <div className="mt-2 mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Flashcards</h1>
-        <Link
-          to={`/courses/${courseId}/lectures/${lectureId}/history`}
-          className="text-sm text-gray-500 underline"
-        >
-          History
+    <Page title={lecture.name ?? "Untitled lecture"} back={{ to: `/courses/${courseId}`, label: course.name }}>
+      {imported !== undefined && (
+        <p role="status" className="mb-4 font-bold text-mat-dark">
+          Saved {imported} {imported === 1 ? "card" : "cards"}.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {ready && (
+          <KeyLink to={`${base}/play`} className="grow sm:grow-0">
+            Run this lecture
+          </KeyLink>
+        )}
+        <KeyLink to={`${base}/import`} look={ready ? "plain" : "main"} className="grow sm:grow-0">
+          Import cards
+        </KeyLink>
+        <Link to={`${base}/history`} className="inline-flex min-h-11 items-center px-2 font-bold text-blue-dark underline underline-offset-4">
+          Past runs
         </Link>
       </div>
+      {!ready && (
+        <p className="mt-4 text-ink-soft">
+          {cards.length === 0
+            ? "Paste a whole lecture's cards at once, or type them one by one below."
+            : "One more card with a different answer and you can run this lecture."}
+        </p>
+      )}
 
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+      <ErrorLine>{problem}</ErrorLine>
 
-      <ul className="mb-6 flex flex-col gap-2">
-        {flashcards.length === 0 && (
-          <li className="text-sm text-gray-500">
-            No flashcards yet — add one below.
-          </li>
-        )}
-        {flashcards.map((flashcard) => (
-          <li
-            key={flashcard.id}
-            className="rounded border border-gray-200 px-3 py-2"
-          >
-            <div className="flex items-center justify-between">
-              <span>{flashcard.question}</span>
-              <button
-                onClick={() => handleDeleteFlashcard(flashcard.id)}
-                className="text-sm text-red-600 underline"
-              >
-                Delete
-              </button>
-            </div>
-            <button onClick={() => toggleReveal(flashcard.id)}>
-              {revealedFlashcards.has(flashcard.id)
-                ? "Hide answer"
-                : "Reveal answer"}
-            </button>
-            {revealedFlashcards.has(flashcard.id) && <p>{flashcard.answer}</p>}
-          </li>
-        ))}
-      </ul>
+      {cards.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-xl font-black">{cards.length === 1 ? "1 card" : `${cards.length} cards`}</h2>
+          <ul className="rows mt-2">
+            {cards.map((card) => {
+              if (editing?.id === card.id) {
+                return (
+                  <li key={card.id} className="py-4">
+                    <form onSubmit={saveEdit}>
+                      <CardFields value={editing} onChange={(value) => setEditing({ ...value, id: card.id })} autoFocus />
+                      <div className="mt-4 flex flex-wrap items-center gap-3">
+                        <Key type="submit" disabled={busy}>
+                          Save card
+                        </Key>
+                        <Key look="plain" onClick={() => setEditing(null)}>
+                          Cancel
+                        </Key>
+                        <Quiet danger onClick={() => remove(card.id)} disabled={busy}>
+                          Delete
+                        </Quiet>
+                      </div>
+                    </form>
+                  </li>
+                );
+              }
+              const { text, tone } = standing(card);
+              return (
+                <li key={card.id} className="flex items-start justify-between gap-3 py-3">
+                  <div className="min-w-0 break-words">
+                    <p>{card.question}</p>
+                    <p className="text-lg font-black">{card.answer}</p>
+                    <p className={`text-sm font-bold ${tone}`}>{text}</p>
+                  </div>
+                  <Quiet
+                    aria-label={`Edit: ${card.question}`}
+                    onClick={() => setEditing({ id: card.id, question: card.question, answer: card.answer })}
+                  >
+                    Edit
+                  </Quiet>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-      <form onSubmit={handleAddFlashcard} className="flex flex-col gap-2">
-        <input
-          type="text"
-          value={newQuestion}
-          onChange={(e) => setNewQuestion(e.target.value)}
-          placeholder="Question"
-          className="rounded border border-gray-300 px-3 py-2"
-        />
-        <input
-          type="text"
-          value={newAnswer}
-          onChange={(e) => setNewAnswer(e.target.value)}
-          placeholder="Answer"
-          className="rounded border border-gray-300 px-3 py-2"
-        />
-        <button
-          type="submit"
-          className="rounded bg-gray-900 px-4 py-2 text-white"
-        >
-          Add
-        </button>
+      <form onSubmit={add} className="mt-10">
+        <h2 className="mb-3 text-xl font-black">Add one card</h2>
+        <CardFields value={draft} onChange={setDraft} />
+        <Key type="submit" look="plain" className="mt-4" disabled={busy}>
+          Add card
+        </Key>
       </form>
-    </div>
+
+      <Rename
+        what="lecture"
+        name={lecture.name ?? "Untitled lecture"}
+        warning="Its flashcards go too."
+        onSave={async (name) => {
+          const saved = await api.patch<Lecture>(base, { name });
+          setData((d) => d && { ...d, lecture: saved });
+        }}
+        onDelete={async () => {
+          await api.delete(base);
+          navigate(`/courses/${courseId}`, { replace: true });
+        }}
+      />
+    </Page>
   );
 }

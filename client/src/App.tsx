@@ -6,6 +6,7 @@ import { Exams } from "./pages/Exams";
 import { Flashcards } from "./pages/Flashcards";
 import { History } from "./pages/History";
 import { Home } from "./pages/Home";
+import { Import } from "./pages/Import";
 import { Lectures } from "./pages/Lectures";
 import { Locker } from "./pages/Locker";
 import { Login } from "./pages/Login";
@@ -23,6 +24,7 @@ const PAGES: [path: string, page: ReactNode][] = [
   [LECTURE, <Flashcards />],
   [`${LECTURE}/play`, <Run key="lecture" mode="lecture" />],
   [`${LECTURE}/history`, <History />],
+  [`${LECTURE}/import`, <Import />],
   ["/exams", <Exams />],
   ["/locker", <Locker />],
 ];
