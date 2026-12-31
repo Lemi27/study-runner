@@ -7,10 +7,11 @@ Branch: `overhaul`. Plan: five phases, tagged `phase-1` to `phase-5`.
 - Phase 1: foundation (tests, CI, rate limits, load errors, runs survive an
   expired login)
 - Phase 2: the 3D game
+- Phase 3: daily and exam runs, spaced repetition, streak, coins, locker, install
 
 ## Next
 
-- Phase 3: daily runs, spaced repetition, streak, coins, exams, install
+- Phase 4: bulk import, AI prompt, editing
 
 ## Known problems
 
@@ -26,3 +27,4 @@ Node lives in `~/.local/opt/node`, linked from `~/.local/bin`.
     cd server && npm run db          # terminal 1: Postgres
     cd server && npm run dev         # terminal 2: API on :3000
     cd client && npm run dev         # terminal 3: app on :5173
+    cd server && npm run demo        # once: a local demo account

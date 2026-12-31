@@ -39,3 +39,21 @@ The big choices behind the overhaul, newest phase last.
   about four minutes.
 - **No real-time shadows.** Soft blobs instead, for phones. If most frames in
   two seconds are slow, quality steps down by itself and is remembered.
+
+## Phase 3: a reason to open it
+
+- **One simple schedule per card.** Right answers push a card out (1, 3, then
+  about 2.3 times longer each time); a miss brings it back tomorrow. Only the
+  first answer in a run counts, and practising early never delays a card.
+- **The streak counts days you met the goal, and forgives one missed day** at a
+  time. Two missed days in a row end it. The rule needs no "freeze" items.
+- **Days are your phone's calendar days,** sent with each run, so studying at
+  23:50 counts for today wherever the server is.
+- **Answers pay, dodging barely does.** 20 coins per right answer, 30 for
+  finishing, 50 for the daily goal. Road coins are capped at 60 a run and at a
+  quarter of what the answers earned.
+- **A new `Run` table beside `GameSession`.** Runs across courses have no single
+  lecture, and loosening the old table would break the current live app if you
+  ever roll back. History shows both.
+- **Installable without extra packages:** a manifest and a small hand-written
+  service worker that stores the app's files, never your data.

@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { LoadState } from "../components/LoadState";
 import { api } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
-import type { GameSession, Lecture } from "../types";
+import type { PastRun, Lecture } from "../types";
 
 export function History() {
   const { courseId, lectureId } = useParams<{
@@ -14,7 +14,7 @@ export function History() {
     useCallback(async () => {
       const [lecture, sessions] = await Promise.all([
         api.get<Lecture>(`/courses/${courseId}/lectures/${lectureId}`),
-        api.get<GameSession[]>(`/game-sessions?lectureId=${lectureId}`),
+        api.get<PastRun[]>(`/runs?lectureId=${lectureId}`),
       ]);
       sessions.sort((a, b) => b.playedAt.localeCompare(a.playedAt));
       return { lecture, sessions };

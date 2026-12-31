@@ -128,7 +128,7 @@ export function buildSegment(
     }
     segment.safePath.push({ at, lane: safe, kind: safeKind });
 
-    if (safeKind === "low") {
+    if (safeKind === "low" && random() < 0.5) {
       // A little arc that traces the jump.
       const span = speed * AIR_TIME * 0.62;
       const middle = at + LENGTHS.low / 2;
@@ -142,7 +142,7 @@ export function buildSegment(
           taken: false,
         });
       }
-    } else if (row > 0 && random() < 0.3) {
+    } else if (row > 0 && random() < 0.2) {
       // A line that leads into the safe lane, clear of the previous row.
       const from = previousAt + LENGTHS.long + 0.8;
       const lane = before === safe || previousKind === null ? safe : before;

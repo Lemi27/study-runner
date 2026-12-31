@@ -391,6 +391,34 @@ export class GameView {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** The runner standing in its world, waving: the home and locker picture. */
+  showcase(dt: number) {
+    this.time += dt;
+    this.moveGround(0);
+    this.flyPlanes();
+    this.placeScenery(6);
+    bend.uBend.value.x = 0;
+    this.character.root.position.set(0, 0, 0);
+    this.character.animate(dt, {
+      mood: "wait",
+      speed: 0,
+      y: 0,
+      velocityY: 0,
+      slide: 0,
+      drift: 0,
+      facing: Math.PI + Math.sin(this.time * 0.8) * 0.3,
+    });
+    this.setMatrix(this.shadows, 0, 0, 0.03, 0, 0, 1.7);
+    this.shadows.count = 1;
+    this.shadows.instanceMatrix.needsUpdate = true;
+    this.particles.update(dt, 0);
+    this.camera.fov = 44;
+    this.camera.position.set(0, 1.75, 5.4);
+    this.camera.lookAt(0, 1.25, 0);
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+  }
+
   private setMatrix(mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, turn: number, sx: number, sy = sx, sz = sx) {
     this.matrix.compose(
       this.position.set(x, y, z),

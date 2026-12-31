@@ -1,6 +1,12 @@
 import { shuffled, type Random } from "./random";
 
-export type Card = { id: string; question: string; answer: string };
+export type Card = {
+  id: string;
+  question: string;
+  answer: string;
+  lectureId?: string;
+  courseId?: string;
+};
 
 /** Two texts that read the same to a person count as the same. */
 export function normalise(text: string): string {
@@ -12,9 +18,15 @@ function kind(answer: string): "number" | "short" | "long" {
   return answer.trim().split(/\s+/).length <= 3 ? "short" : "long";
 }
 
+/** Answers from the same lecture are the most believable; strangers the least. */
+function distance(a: Card, b: Card): number {
+  if (a.lectureId === b.lectureId) return 0;
+  return a.courseId === b.courseId ? 1 : 2.5;
+}
+
 /**
  * Wrong answers for a card, best first. `pool` is every card that may lend an
- * answer, nearest first (same lecture, then same course, then the rest).
+ * answer; ones from the same lecture, then the same course, come before others.
  * Answers that look like the right one are preferred, never repeated, and never
  * taken from a card asking the same question, since those could be right too.
  */
@@ -31,16 +43,16 @@ export function wrongAnswers(
   }
 
   const candidates: { answer: string; score: number }[] = [];
-  pool.forEach((other, index) => {
+  for (const other of pool) {
     const key = normalise(other.answer);
-    if (seen.has(key)) return;
+    if (seen.has(key)) continue;
     seen.add(key);
     const sameKind = kind(other.answer) === kind(card.answer);
     candidates.push({
       answer: other.answer,
-      score: (sameKind ? 1 : 0) + random() * 1.2 - (index / pool.length) * 0.6,
+      score: (sameKind ? 1 : 0) + random() * 1.2 - distance(card, other),
     });
-  });
+  }
   return candidates
     .sort((a, b) => b.score - a.score)
     .slice(0, count)
@@ -60,7 +72,7 @@ export function buildOptions(
   );
 }
 
-/** A deck needs two different answers, or every question answers itself. */
-export function canPlay(cards: readonly Card[]): boolean {
-  return new Set(cards.map((c) => normalise(c.answer))).size >= 2;
+/** The cards that can be asked: those with at least one possible wrong answer. */
+export function askable<T extends Card>(cards: readonly T[], pool: readonly Card[]): T[] {
+  return cards.filter((card) => wrongAnswers(card, pool, 1, () => 0).length > 0);
 }

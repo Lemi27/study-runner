@@ -1,7 +1,7 @@
 export type Course = {
   id: string;
   name: string;
-  userId: string;
+  _count?: { lectures: number };
 };
 
 export type Lecture = {
@@ -17,11 +17,57 @@ export type Flashcard = {
   lectureId: string;
 };
 
-export type GameSession = {
+export type PastRun = {
   id: string;
   playedAt: string;
   correctAnswers: number;
   totalQuestions: number;
+  /** Null for runs from before finish lines existed. */
+  finished: boolean | null;
+};
+
+export type ShopItem = {
+  id: string;
+  kind: "character" | "world";
+  price: number;
+  owned: boolean;
+};
+
+export type Home = {
+  coins: number;
+  dailyGoal: number;
+  character: string;
+  world: string;
+  today: { day: string; answered: number; correct: number; goalMet: boolean };
+  streak: { count: number; atRisk: boolean };
+  week: { day: string; goalMet: boolean }[];
+  cards: { total: number; new: number; due: number; weak: number };
+  exams: { id: string; name: string; date: string; course: string }[];
+  shop: ShopItem[];
+};
+
+export type Exam = {
+  id: string;
+  name: string;
+  date: string;
+  courseId: string;
+  course: string;
+  lectureIds: string[];
+  cards: { total: number; unseen: number; weak: number; solid: number };
+};
+
+export type RunCard = {
+  id: string;
+  question: string;
+  answer: string;
   lectureId: string;
-  userId: string;
+  courseId: string;
+  source: string;
+};
+
+export type NextRun = { title: string; cards: RunCard[]; pool: RunCard[] };
+
+export type SavedRun = {
+  run: { answerCoins: number; trackCoins: number; bonusCoins: number };
+  home: Home;
 };

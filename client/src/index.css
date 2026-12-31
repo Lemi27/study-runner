@@ -56,7 +56,8 @@
 @utility shout {
   font-style: italic;
   font-weight: 900;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+  word-spacing: 0.14em;
   line-height: 1;
 }
 
@@ -99,3 +100,38 @@
 @media (prefers-reduced-motion: reduce) {
   .pop, .rise, .nudge { animation-duration: 1ms; animation-iteration-count: 1; }
 }
+
+/* Ruled paper with its red margin line. */
+.notebook {
+  min-height: 100svh;
+  padding-inline: 2.1rem 1.25rem;
+  background: linear-gradient(var(--color-coral), var(--color-coral)) 1.05rem 0 / 2px 100% no-repeat #fff;
+}
+
+.rows > * {
+  border-top: 2px solid var(--color-rule);
+}
+.rows > *:last-child {
+  border-bottom: 2px solid var(--color-rule);
+}
+
+.field {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.7rem 0.9rem;
+  font-size: 1.0625rem;
+  color: var(--color-ink);
+  background: #fff;
+  border: 2px solid var(--color-ink);
+  border-radius: 0.75rem;
+}
+.field::placeholder {
+  color: #6b7299;
+}
+
+/* Only mention loading once it is slow enough to notice. */
+@keyframes appear {
+  from { opacity: 0; }
+}
+.late { animation: appear 200ms 350ms both; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOptions, canPlay, normalise, type Card } from "./questions";
+import { askable, buildOptions, normalise, type Card } from "./questions";
 import { seededRandom, shuffled } from "./random";
 
 const card = (id: string, answer: string, question = `Q${id}`): Card => ({
@@ -72,10 +72,22 @@ describe("answer options", () => {
     expect(numeric).toBeGreaterThan(140);
   });
 
-  it("needs two different answers to play", () => {
-    expect(canPlay([])).toBe(false);
-    expect(canPlay([card("1", "a"), card("2", " A ")])).toBe(false);
-    expect(canPlay([card("1", "a"), card("2", "b")])).toBe(true);
+  it("only asks cards that have a possible wrong answer", () => {
+    const ask = (...list: Card[]) => askable(list, list).length;
+    expect(ask()).toBe(0);
+    expect(ask(card("1", "a"), card("2", " A "))).toBe(0);
+    expect(ask(card("1", "a", "Same?"), card("2", "b", "Same?"))).toBe(0);
+    expect(ask(card("1", "a"), card("2", "b"))).toBe(2);
+  });
+
+  it("takes wrong answers from the same lecture when it can", () => {
+    const from = (id: string, lectureId: string, courseId: string) => ({ ...card(id, `Word ${id}`), lectureId, courseId });
+    const near = ["1", "2", "3", "4"].map((id) => from(id, "l1", "c1"));
+    const far = ["5", "6", "7", "8", "9"].map((id) => from(id, "l9", "c9"));
+    for (let seed = 0; seed < 60; seed++) {
+      const options = buildOptions(near[0], [...far, ...near], seededRandom(seed));
+      for (const option of options) expect(near.map((c) => c.answer)).toContain(option);
+    }
   });
 });
 
