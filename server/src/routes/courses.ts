@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { findOwnedCourse } from "../lib/owned.js";
 import { cleanText } from "../lib/text.js";
 import { requireAuth } from "../middleware/auth.js";
+import { addDemoCourse } from "../study/demo.js";
 import { lecturesRouter } from "./lectures.js";
 
 export const coursesRouter = Router();
@@ -13,7 +14,11 @@ coursesRouter.use(requireAuth);
 coursesRouter.use("/:courseId/lectures", lecturesRouter);
 
 coursesRouter.get("/", async (req, res) => {
-  res.json(await prisma.course.findMany({ where: { userId: req.userId! } }));
+  res.json(await prisma.course.findMany({
+      where: { userId: req.userId! },
+      orderBy: { id: "asc" },
+      include: { _count: { select: { lectures: true } } },
+    }));
 });
 
 coursesRouter.post("/", async (req, res) => {
@@ -25,6 +30,10 @@ coursesRouter.post("/", async (req, res) => {
     data: { name, userId: req.userId! },
   });
   res.status(201).json(course);
+});
+
+coursesRouter.post("/demo", async (req, res) => {
+  res.status(201).json(await addDemoCourse(prisma, req.userId!));
 });
 
 coursesRouter.get("/:id", async (req, res) => {

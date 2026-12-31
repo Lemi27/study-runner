@@ -10,7 +10,8 @@
     "db": "node scripts/local-db.mjs",
     "migrate": "prisma migrate deploy",
     "typecheck": "tsc --noEmit",
-    "migrate:new": "bash scripts/new-migration.sh"
+    "migrate:new": "bash scripts/new-migration.sh",
+    "demo": "tsx scripts/demo-user.mts"
   },
   "keywords": [],
   "author": "",

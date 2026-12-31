@@ -92,6 +92,14 @@ describe("courses, lectures and flashcards", () => {
     await ana.get(base).expect(404);
   });
 
+  it("adds a demo course that is ready to run", async () => {
+    const { body } = await ana.post("/courses/demo").expect(201);
+    const lectures = (await ana.get(`/courses/${body.id}/lectures`)).body;
+    expect(lectures).toHaveLength(3);
+    const next = await ana.get(`/runs/next?mode=lecture&id=${lectures[0].id}`).expect(200);
+    expect(next.body.cards).toHaveLength(12);
+  });
+
   it("answers 400, not 500, for malformed input", async () => {
     const { base } = await newLecture(ana);
     await ana.post("/courses", { name: 123 }).expect(400);
