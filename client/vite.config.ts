@@ -1,3 +1,4 @@
+import { hostname } from 'node:os'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -11,10 +12,13 @@ const proxy = {
   },
 }
 
+// Names this machine goes by on a Tailscale network, besides its address.
+const allowedHosts = ['.ts.net', hostname()]
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy, allowedHosts: ['.ts.net'] },
-  preview: { proxy, allowedHosts: ['.ts.net'] },
+  server: { proxy, allowedHosts },
+  preview: { proxy, allowedHosts },
   test: { include: ['src/**/*.test.ts'] },
 })

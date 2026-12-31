@@ -189,6 +189,11 @@ export class Character {
     this.turn = Math.PI;
   }
 
+  /** Turns to the camera at once, instead of swinging round. */
+  faceCamera() {
+    this.turn = Math.PI * 2;
+  }
+
   set visible(visible: boolean) {
     this.root.visible = visible;
   }

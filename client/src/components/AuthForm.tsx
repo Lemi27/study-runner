@@ -40,7 +40,7 @@ export function AuthForm({ action, busyLabel, newPassword, onSubmit, children }:
         className="h-[38svh] max-h-96 min-h-52 bg-[#8fdcff] bg-cover bg-[center_62%]"
         style={{ backgroundImage: "url(/cover.jpg)" }}
       >
-        <h1 className="shout outlined mx-auto max-w-md p-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-5xl">
+        <h1 className="shout outlined mx-auto max-w-md p-5 md:max-w-4xl pt-[max(1.25rem,env(safe-area-inset-top))] text-5xl">
           Study
           <br />
           Runner

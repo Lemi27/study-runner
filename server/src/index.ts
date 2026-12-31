@@ -1,8 +1,10 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
 
-const PORT = process.env.PORT ?? 3000;
+const PORT = Number(process.env.PORT ?? 3000);
+// All addresses unless told otherwise, which hosting platforms need.
+const HOST = process.env.HOST;
 
-createApp().listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
-});
+const started = () => console.log(`Server listening on port ${PORT}`);
+if (HOST) createApp().listen(PORT, HOST, started);
+else createApp().listen(PORT, started);

@@ -393,6 +393,7 @@ export class GameView {
 
   /** The runner standing in its world, waving: the home and locker picture. */
   showcase(dt: number) {
+    if (this.time === 0) this.character.faceCamera();
     this.time += dt;
     this.moveGround(0);
     this.flyPlanes();

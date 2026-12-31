@@ -105,7 +105,8 @@
 .notebook {
   min-height: 100svh;
   padding-inline: 2.1rem 1.25rem;
-  background: linear-gradient(var(--color-coral), var(--color-coral)) 1.05rem 0 / 2px 100% no-repeat #fff;
+  --margin: max(1.05rem, calc(50vw - 22.5rem));
+  background: linear-gradient(var(--color-coral), var(--color-coral)) var(--margin) 0 / 2px 100% no-repeat #fff;
 }
 
 .rows > * {
