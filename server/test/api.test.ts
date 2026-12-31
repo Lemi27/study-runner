@@ -126,7 +126,11 @@ describe("game sessions", () => {
   it("saves a resent run only once", async () => {
     const { lecture } = await newLecture(ana);
     const run = { lectureId: lecture.id, correctAnswers: 3, totalQuestions: 4, clientRunId: "run-1" };
-    const first = await ana.post("/game-sessions", run).expect(201);
+    // Sent many times at the same moment, then once more later.
+    const [first, ...twins] = await Promise.all(
+      Array.from({ length: 8 }, () => ana.post("/game-sessions", run).expect(201)),
+    );
+    for (const twin of twins) expect(twin.body.id).toBe(first.body.id);
     const second = await ana.post("/game-sessions", run).expect(201);
     expect(second.body.id).toBe(first.body.id);
     const list = await ana.get(`/game-sessions?lectureId=${lecture.id}`).expect(200);

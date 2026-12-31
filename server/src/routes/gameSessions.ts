@@ -50,10 +50,12 @@ gameSessionsRouter.post("/", async (req, res) => {
   // The client keeps a finished run on the device and resends it until the
   // server confirms it, so the same run may arrive twice.
   const key = `${req.userId}:${clientRunId}`;
-  const session = await prisma.gameSession.upsert({
+  await prisma.gameSession.createMany({
+    data: [{ ...data, clientRunId: key }],
+    skipDuplicates: true,
+  });
+  const session = await prisma.gameSession.findUnique({
     where: { clientRunId: key },
-    create: { ...data, clientRunId: key },
-    update: {},
   });
   res.status(201).json(session);
 });
