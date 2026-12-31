@@ -1,57 +1,50 @@
 import { useCallback } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { LoadState } from "../components/LoadState";
+import { Page } from "../components/ui";
 import { api } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
-import type { PastRun, Lecture } from "../types";
+import type { Lecture, PastRun } from "../types";
 
+/** A lecture's past runs, newest first. */
 export function History() {
-  const { courseId, lectureId } = useParams<{
-    courseId: string;
-    lectureId: string;
-  }>();
+  const { courseId, lectureId } = useParams<{ courseId: string; lectureId: string }>();
+  const base = `/courses/${courseId}/lectures/${lectureId}`;
   const { data, error, retry } = useLoad(
     useCallback(async () => {
-      const [lecture, sessions] = await Promise.all([
-        api.get<Lecture>(`/courses/${courseId}/lectures/${lectureId}`),
+      const [lecture, runs] = await Promise.all([
+        api.get<Lecture>(base),
         api.get<PastRun[]>(`/runs?lectureId=${lectureId}`),
       ]);
-      sessions.sort((a, b) => b.playedAt.localeCompare(a.playedAt));
-      return { lecture, sessions };
-    }, [courseId, lectureId]),
+      return { lecture, runs };
+    }, [base, lectureId]),
   );
-
   if (data === null) return <LoadState error={error} onRetry={retry} />;
-  const { lecture, sessions } = data;
+  const { lecture, runs } = data;
+  const best = Math.max(0, ...runs.map((r) => r.correctAnswers));
 
   return (
-    <div className="mx-auto max-w-lg p-8">
-      <Link
-        to={`/courses/${courseId}/lectures/${lectureId}`}
-        className="text-sm text-gray-500 underline"
-      >
-        ← {lecture.name ?? "Untitled lecture"}
-      </Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">History</h1>
-
-      <ul className="flex flex-col gap-2">
-        {sessions.length === 0 && (
-          <li className="text-sm text-gray-500">No runs yet — play a game!</li>
-        )}
-        {sessions.map((session) => (
-          <li
-            key={session.id}
-            className="flex items-center justify-between rounded border border-gray-200 px-3 py-2"
-          >
-            <span className="text-sm text-gray-500">
-              {new Date(session.playedAt).toLocaleString()}
-            </span>
+    <Page title="Past runs" back={{ to: base, label: lecture.name ?? "Untitled lecture" }}>
+      {runs.length === 0 ? (
+        <p className="text-lg">No runs of this lecture yet. Daily and exam runs aren't listed here.</p>
+      ) : (
+        <p className="mb-4 text-lg">
+          Best run: <strong>{best} right</strong>
+        </p>
+      )}
+      <ul className="rows">
+        {runs.map((run) => (
+          <li key={run.id} className="flex min-h-14 items-center justify-between gap-4 py-2">
             <span>
-              {session.correctAnswers} / {session.totalQuestions}
+              {new Date(run.playedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+              {run.finished && <span className="font-bold text-mat-dark"> finished</span>}
+            </span>
+            <span className="shrink-0 text-lg font-black tabular-nums">
+              {run.correctAnswers} of {run.totalQuestions}
             </span>
           </li>
         ))}
       </ul>
-    </div>
+    </Page>
   );
 }
