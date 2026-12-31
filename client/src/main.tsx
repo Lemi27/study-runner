@@ -14,3 +14,8 @@ createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  // Fails quietly on plain-http addresses, where browsers don't allow it.
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
