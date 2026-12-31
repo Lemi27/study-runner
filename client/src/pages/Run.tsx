@@ -9,6 +9,7 @@ import type { RunResult } from "../game/RunStage";
 import type { CharacterId } from "../game/view/character";
 import type { WorldId } from "../game/view/worlds";
 import { api } from "../lib/api";
+import { demoRunStarted, isFirstDemoRun } from "../lib/demo";
 import { localDay } from "../lib/days";
 import { endDraft, flushPending, newRunId, releaseDraft, storeRun } from "../lib/pendingRuns";
 import { useLoad } from "../lib/useLoad";
@@ -118,7 +119,11 @@ export function Run({ mode }: { mode: RunMode }) {
         pool={data.pool}
         world={data.home.world as WorldId}
         character={data.home.character as CharacterId}
-        onProgress={(run) => store(run, true)}
+        quickStart={isFirstDemoRun()}
+        onProgress={(run) => {
+          demoRunStarted();
+          store(run, true);
+        }}
         onClose={() => releaseDraft(runId)}
         onEnd={(run) => {
           ended.current = runId;

@@ -1,21 +1,28 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
 import { api, readToken, setExpiredListener, writeToken } from "../lib/api";
-import { flushPending, userIdFromToken } from "../lib/pendingRuns";
+import { openDemo } from "../lib/demo";
+import { flushPending } from "../lib/pendingRuns";
+import { isGuestToken, userIdFromToken } from "../lib/token";
 
 type AuthContextValue = {
   token: string | null;
   userId: string | null;
+  /** A temporary demo visitor, not a real account. */
+  isGuest: boolean;
   /** One line to show the user, such as why they were logged out. */
   notice: string | null;
   clearNotice: () => void;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
+  /** Opens the demo, unless a real account is logged in. */
+  startDemo: (signal: AbortSignal) => Promise<void>;
   logout: () => void;
 };
 
@@ -26,17 +33,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setExpiredListener(() => {
+    setExpiredListener((old) => {
       setToken(null);
       setNotice(
-        "Your login expired. Log in again to carry on. Finished runs are kept on this device.",
+        isGuestToken(old)
+          ? "That demo has ended. You can start a new one, or create an account."
+          : "Your login expired. Log in again to carry on. Finished runs are kept on this device.",
       );
     });
-    if (readToken() === null) return;
+    const saved = readToken();
+    if (saved === null) return;
     // Swap for a fresh token on every start, so regular use never logs out.
     api
       .post<{ token: string }>("/auth/refresh")
       .then(({ token: fresh }) => {
+        // Someone may have logged in or out while this was on its way.
+        if (readToken() !== saved) return;
         writeToken(fresh);
         setToken(fresh);
         return flushPending();
@@ -77,6 +89,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login(email, password);
   }
 
+  const startDemo = useCallback(async (signal: AbortSignal) => {
+    const guest = await openDemo(signal);
+    setNotice(
+      guest === null
+        ? "You're logged in, so this is your own account. Log out first to see the demo."
+        : null,
+    );
+    setToken(guest ?? readToken());
+  }, []);
+
   function logout() {
     writeToken(null);
     setNotice(null);
@@ -88,10 +110,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         token,
         userId: userIdFromToken(token),
+        isGuest: isGuestToken(token),
         notice,
         clearNotice: () => setNotice(null),
         login,
         register,
+        startDemo,
         logout,
       }}
     >

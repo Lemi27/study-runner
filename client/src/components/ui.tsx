@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 const MAIN = "bg-sun text-ink [--edge:var(--color-sun-dark)]";
 const PLAIN = "bg-white text-ink border-2 border-ink";
@@ -64,7 +65,7 @@ type PageProps = {
 /** A notebook page: red margin line, a leaning title, tabs along the bottom. */
 export function Page({ title, back, action, tabs = true, children }: PageProps) {
   return (
-    <div className={`notebook ${tabs ? "pb-32" : "pb-12"}`}>
+    <div className={`notebook ${tabs ? "pb-36" : "pb-12"}`}>
       <main className="mx-auto max-w-2xl">
         <header className="pt-[max(1.25rem,env(safe-area-inset-top))]">
           {back && (
@@ -95,8 +96,20 @@ const TABS = [
 ];
 
 export function Tabs() {
+  const { isGuest } = useAuth();
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 bg-ink pb-[env(safe-area-inset-bottom)]">
+      {isGuest && (
+        <p className="border-b border-white/20 text-sm text-white">
+          <span className="mx-auto flex min-h-11 max-w-2xl items-center gap-2.5 pl-4">
+            <strong className="rounded-md bg-white px-1.5 py-0.5 font-black text-ink">Demo</strong>
+            <span className="min-w-0 flex-1 leading-tight">Progress is temporary</span>
+            <Link to="/register" className="flex min-h-11 items-center px-4 font-bold underline underline-offset-4">
+              Create account
+            </Link>
+          </span>
+        </p>
+      )}
       <ul className="mx-auto flex max-w-2xl">
         {TABS.map(({ to, label, icon }) => (
           <li key={to} className="flex-1">

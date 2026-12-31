@@ -52,7 +52,7 @@ export function Locker() {
   const missing = trying ? trying.price - home.coins : 0;
 
   return (
-    <div className="min-h-svh bg-white pb-28">
+    <div className="min-h-svh bg-white pb-36">
       <div className="sticky top-0 z-[5] bg-white">
         <div className="relative h-[34svh] max-h-96 min-h-56 overflow-hidden bg-sky">
           <Quietly>

@@ -88,6 +88,9 @@ export function QuestionPanel({ gate, missed, lives, focus, onAnswer, onCarryOn 
               <span className="min-w-0 break-words">{option}</span>
             </button>
           ))}
+          <p className="hidden text-center text-sm text-ink-soft pointer-fine:block">
+            Click a door, or press {gate.options.map((_, i) => i + 1).join(", ")}
+          </p>
         </div>
       )}
     </div>

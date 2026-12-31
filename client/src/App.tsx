@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Courses } from "./pages/Courses";
+import { Demo } from "./pages/Demo";
 import { Exams } from "./pages/Exams";
 import { Flashcards } from "./pages/Flashcards";
 import { History } from "./pages/History";
@@ -33,6 +34,7 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/demo" element={<Demo />} />
       <Route path="/register" element={<Register />} />
       {PAGES.map(([path, page]) => (
         <Route key={path} path={path} element={<ProtectedRoute>{page}</ProtectedRoute>} />

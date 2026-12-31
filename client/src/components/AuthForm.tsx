@@ -2,7 +2,8 @@ import { useState, type ReactNode, type SubmitEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { errorMessage } from "../lib/api";
-import { ErrorLine, Field, Key } from "./ui";
+import { Cover } from "./Cover";
+import { ErrorLine, Field, Key, KeyLink } from "./ui";
 
 type AuthFormProps = {
   action: string;
@@ -14,13 +15,14 @@ type AuthFormProps = {
 
 /** The shared body of the login and sign-up pages. */
 export function AuthForm({ action, busyLabel, newPassword, onSubmit, children }: AuthFormProps) {
-  const { token, notice } = useAuth();
+  const { token, isGuest, notice } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (token) return <Navigate to="/" replace />;
+  // Demo guests may come here to get an account of their own.
+  if (token && !isGuest) return <Navigate to="/" replace />;
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -36,22 +38,19 @@ export function AuthForm({ action, busyLabel, newPassword, onSubmit, children }:
 
   return (
     <div className="flex min-h-svh flex-col bg-white">
-      <div
-        className="h-[38svh] max-h-96 min-h-52 bg-[#8fdcff] bg-cover bg-[center_62%]"
-        style={{ backgroundImage: "url(/cover.jpg)" }}
-      >
-        <h1 className="shout outlined mx-auto max-w-md p-5 md:max-w-4xl pt-[max(1.25rem,env(safe-area-inset-top))] text-5xl">
-          Study
-          <br />
-          Runner
-        </h1>
-      </div>
+      <Cover />
       <main className="mx-auto w-full max-w-md px-5 pt-6 pb-10">
         {notice && (
           <p role="status" className="mb-5 font-bold">
             {notice}
           </p>
         )}
+        <KeyLink to="/demo" className="w-full text-xl!">
+          Try the demo
+        </KeyLink>
+        <p className="mt-3 text-center font-bold text-ink-soft">No account needed</p>
+        <p className="or my-5 text-ink-soft">{newPassword ? "or create an account" : "or log in"}</p>
+        {isGuest && newPassword && <p className="mb-4">Your account starts empty. The demo stays separate, and is deleted 7 days after you started it.</p>}
         <form onSubmit={submit} className="grid gap-4">
           <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <Field
@@ -65,7 +64,7 @@ export function AuthForm({ action, busyLabel, newPassword, onSubmit, children }:
             required
           />
           <ErrorLine>{problem}</ErrorLine>
-          <Key type="submit" disabled={busy} className="w-full">
+          <Key look="plain" type="submit" disabled={busy} className="w-full">
             {busy ? busyLabel : action}
           </Key>
         </form>

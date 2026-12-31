@@ -25,6 +25,8 @@ type RunStageProps = {
   pool: Card[];
   world: WorldId;
   character: CharacterId;
+  /** A demo visitor's first run: a question after five seconds. */
+  quickStart?: boolean;
   /** Called once, when the run ends or the player stops after answering. */
   onEnd: (result: RunResult) => void;
   /** Called after each answer, and when the app is hidden, with the run so far. */
@@ -43,6 +45,8 @@ type Hud = {
   total: number;
   count: number;
   hint: Move | null;
+  /** Show all the controls: a new player's first stretch. */
+  controls: boolean;
 };
 
 const HINT_KEY = "runsPlayed";
@@ -85,6 +89,7 @@ function readHud(game: Game, hints: boolean): Hud {
     total,
     count: game.phase === "countdown" ? Math.ceil(game.countdown / 0.7) : 0,
     hint: hints ? nextHint(game) : null,
+    controls: hints && game.level === 0 && game.phase === "running",
   };
 }
 
@@ -100,12 +105,12 @@ function soFar(game: Game): RunResult {
 const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** One run, full screen: the 3D world, the dashboard over it, and questions. */
-export function RunStage({ cards, pool, world, character, onEnd, onProgress, onClose, onQuit }: RunStageProps) {
+export function RunStage({ cards, pool, world, character, quickStart = false, onEnd, onProgress, onClose, onQuit }: RunStageProps) {
   const stage = useRef<HTMLDivElement>(null);
-  const [game] = useState(() => new Game({ cards, pool, random: Math.random }));
+  const [game] = useState(() => new Game({ cards, pool, random: Math.random, quickStart }));
   const [sound] = useState(() => new Sound());
   const [quality, setQuality] = useState<Quality>(savedQuality);
-  const [hints] = useState(() => runsPlayed() < 2);
+  const [hints] = useState(() => quickStart || runsPlayed() < 2);
   const [hud, setHud] = useState(() => readHud(game, hints));
   const [muted, setMuted] = useState(sound.muted);
   const [paused, setPaused] = useState(false);
@@ -407,6 +412,11 @@ export function RunStage({ cards, pool, world, character, onEnd, onProgress, onC
       </div>
 
       {hud.hint !== null && <Hint move={hud.hint} />}
+      {hud.controls && !paused && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <Controls />
+        </div>
+      )}
       {hud.phase === "countdown" && !paused && <BigCount n={hud.count} />}
       {resuming > 0 && <BigCount n={resuming} />}
       {hud.phase === "finished" && (
@@ -435,7 +445,10 @@ export function RunStage({ cards, pool, world, character, onEnd, onProgress, onC
             <button onClick={resume} autoFocus className="key mt-8 w-full bg-sun py-4 text-xl font-black [--edge:var(--color-sun-dark)]">
               Keep running
             </button>
-            <button onClick={stop} className="mt-5 p-3 font-bold text-white underline underline-offset-4">
+            <div className="mt-7">
+              <Controls />
+            </div>
+            <button onClick={stop} className="mt-3 p-3 font-bold text-white underline underline-offset-4">
               {hud.asked > 0 ? "End run and save answers" : "Leave run"}
             </button>
           </div>
@@ -504,6 +517,36 @@ function Hint({ move }: { move: Move }) {
       <p className="mx-auto mt-3 w-fit rounded-full bg-ink px-5 py-2 text-xl font-black text-white">
         {isTouch() ? touch : keys}
       </p>
+    </div>
+  );
+}
+
+/** Every control, for the device in hand. */
+function Controls() {
+  const touch = isTouch();
+  const moves: [keys: string[], does: string][] = [
+    [["←", "→"], "Move"],
+    [["↑"], "Jump"],
+    [["↓"], "Slide"],
+  ];
+  return (
+    <div className="mx-auto w-fit rounded-2xl bg-ink px-4 py-2.5 text-center text-white">
+      <p className="text-sm font-bold">{touch ? "Swipe anywhere" : "Use the arrow keys, or W A S D"}</p>
+      <ul className="mt-1.5 flex justify-center gap-5">
+        {moves.map(([keys, does]) => (
+          <li key={does} className="flex items-center gap-1.5 font-bold">
+            {keys.map((key) => (
+              <span
+                key={key}
+                className={touch ? "text-2xl leading-none font-black" : "grid size-7 place-items-center rounded-md bg-white font-black text-ink"}
+              >
+                {key}
+              </span>
+            ))}
+            {does}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

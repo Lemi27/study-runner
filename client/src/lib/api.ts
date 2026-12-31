@@ -21,22 +21,28 @@ export function writeToken(token: string | null) {
   else localStorage.setItem(TOKEN_KEY, token);
 }
 
-type ExpiredListener = () => void;
+type ExpiredListener = (token: string) => void;
 let onExpired: ExpiredListener = () => {};
 /** Called when the server rejects the saved login. */
 export function setExpiredListener(listener: ExpiredListener) {
   onExpired = listener;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = readToken();
-  const headers = new Headers(options.headers);
+type Options = {
+  /** Sends this login instead of the saved one. */
+  token?: string | null;
+  signal?: AbortSignal;
+};
+
+async function request<T>(path: string, init: RequestInit = {}, options: Options = {}): Promise<T> {
+  const token = options.token === undefined ? readToken() : options.token;
+  const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...options, headers });
+    res = await fetch(`${API_URL}${path}`, { ...init, headers, signal: options.signal });
   } catch {
     throw new ApiError(0, "Can't reach the server. Check your connection.");
   }
@@ -45,8 +51,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const body = await res.json().catch(() => null);
     const isLoginAttempt = path === "/auth/login" || path === "/auth/register";
     if (res.status === 401 && token && !isLoginAttempt) {
-      writeToken(null);
-      onExpired();
+      // Only if it's still the one in use: a newer login must survive.
+      if (readToken() === token) {
+        writeToken(null);
+        onExpired(token);
+      }
       throw new ApiError(401, "Your login expired. Please log in again.");
     }
     throw new ApiError(res.status, body?.error ?? "Something went wrong");
@@ -58,8 +67,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body: unknown = {}) =>
-    request<T>(path, { method: "POST", body: JSON.stringify(body) }),
+  post: <T>(path: string, body: unknown = {}, options?: Options) =>
+    request<T>(path, { method: "POST", body: JSON.stringify(body) }, options),
   put: <T>(path: string, body: unknown) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
   patch: <T>(path: string, body: unknown) =>

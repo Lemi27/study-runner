@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { DemoNote } from "../components/DemoNote";
 import { LoadState } from "../components/LoadState";
 import { ErrorLine, Key, Tabs } from "../components/ui";
 import { CoinIcon } from "../components/CoinIcon";
@@ -38,7 +39,7 @@ function streakLine({ streak, today }: HomeData): string {
 
 export function Home() {
   const navigate = useNavigate();
-  const { notice, logout } = useAuth();
+  const { notice, logout, isGuest } = useAuth();
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { data: home, setData, error, retry } = useLoad(
@@ -89,7 +90,7 @@ export function Home() {
   const { today, streak, dailyGoal } = home;
   const empty = home.cards.total === 0;
   return (
-    <div className="min-h-svh bg-white pb-28">
+    <div className="min-h-svh bg-white pb-36">
       <div
         className="relative h-[46svh] max-h-[30rem] min-h-72 overflow-hidden"
         style={{ background: SKIES[home.world] }}
@@ -146,6 +147,7 @@ export function Home() {
           </p>
         )}
         <ErrorLine>{problem}</ErrorLine>
+        {isGuest && <DemoNote />}
 
         <section className="mt-8" aria-label="Streak">
           <div className="flex items-baseline justify-between">
@@ -192,7 +194,7 @@ export function Home() {
             </select>
           </label>
           <button onClick={logout} className="min-h-11 font-bold text-ink-soft underline underline-offset-4">
-            Log out
+            {isGuest ? "Leave demo" : "Log out"}
           </button>
         </section>
       </main>

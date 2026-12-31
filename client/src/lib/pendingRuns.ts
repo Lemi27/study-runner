@@ -1,4 +1,5 @@
 import { api, ApiError, readToken } from "./api";
+import { userIdFromToken } from "./token";
 
 // Finished runs are written to the device before they are sent, and only
 // removed once the server has answered. If the login expired mid-run, or the
@@ -26,16 +27,6 @@ export type PendingRun = {
 let playing: string | null = null;
 /** Stands in for the device's storage when it is full or blocked. */
 let memory: PendingRun[] | null = null;
-
-export function userIdFromToken(token: string | null): string | null {
-  try {
-    const payload = token!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const { userId } = JSON.parse(atob(payload));
-    return typeof userId === "string" ? userId : null;
-  } catch {
-    return null;
-  }
-}
 
 export function readPending(): PendingRun[] {
   if (memory !== null) return memory;
