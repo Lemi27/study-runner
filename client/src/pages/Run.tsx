@@ -40,7 +40,7 @@ export function Run({ mode }: { mode: RunMode }) {
   const { data, setData, error, retry } = useLoad(
     useCallback(async () => {
       const [next, home] = await Promise.all([
-        api.get<NextRun>(`/runs/next?mode=${mode}${id ? `&id=${id}` : ""}`),
+        api.get<NextRun>(`/runs/next?mode=${mode}${id ? `&id=${id}` : ""}${mode !== "lecture" && isFirstDemoRun() ? "&first=1" : ""}`),
         api.get<Home>(`/me?day=${localDay()}`),
       ]);
       return { ...next, home };
@@ -119,6 +119,7 @@ export function Run({ mode }: { mode: RunMode }) {
         pool={data.pool}
         world={data.home.world as WorldId}
         character={data.home.character as CharacterId}
+        inOrder={data.inOrder}
         quickStart={isFirstDemoRun()}
         onProgress={(run) => {
           demoRunStarted();

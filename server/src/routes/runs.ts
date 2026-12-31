@@ -4,6 +4,7 @@ import { cleanText } from "../lib/text.js";
 import { requireAuth } from "../middleware/auth.js";
 import { chooseDue, chooseForExam } from "../study/choose.js";
 import { isDay } from "../study/days.js";
+import { closeAnswers, pickFirstRun } from "../study/demo.js";
 import {
   answerCoins,
   finishCoins,
@@ -37,6 +38,13 @@ type FoundCard = {
   lecture: { courseId: string; name: string | null; course: { name: string } };
 };
 
+/** A demo guest's set first run, or null when it doesn't apply. */
+async function firstRun(userId: string, within: object): Promise<FoundCard[] | null> {
+  const guest = await prisma.user.count({ where: { id: userId, isGuest: true } });
+  if (guest === 0) return null;
+  return pickFirstRun(await prisma.flashcard.findMany({ where: { lecture: within }, select: cardFields }));
+}
+
 function forGame({ id, question, answer, lectureId, lecture }: FoundCard) {
   return {
     id,
@@ -44,6 +52,8 @@ function forGame({ id, question, answer, lectureId, lecture }: FoundCard) {
     answer,
     lectureId,
     courseId: lecture.courseId,
+    // Sample cards bring wrong answers of a similar size.
+    wrong: closeAnswers(question, answer),
     source: `${lecture.course.name}, ${lecture.name ?? "Untitled lecture"}`,
   };
 }
@@ -96,6 +106,14 @@ runsRouter.get("/next", async (req, res) => {
     title = exam.name;
   } else {
     return res.status(400).json({ error: "Unknown kind of run" });
+  }
+
+  if (req.query.first === "1") {
+    const set = await firstRun(userId, within);
+    if (set !== null) {
+      const pool = await findPool(userId, set);
+      return res.json({ title, inOrder: true, cards: set.map(forGame), pool: pool.map(forGame) });
+    }
   }
 
   const now = new Date();

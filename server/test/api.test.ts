@@ -111,9 +111,12 @@ describe("courses, lectures and flashcards", () => {
   it("adds a demo course that is ready to run", async () => {
     const { body } = await ana.post("/courses/demo").expect(201);
     const lectures = (await ana.get(`/courses/${body.id}/lectures`)).body;
-    expect(lectures).toHaveLength(3);
+    expect(lectures).toHaveLength(5);
     const next = await ana.get(`/runs/next?mode=lecture&id=${lectures[0].id}`).expect(200);
-    expect(next.body.cards).toHaveLength(12);
+    expect(next.body.cards).toHaveLength(10);
+    // A real account never gets the demo's set first run.
+    const daily = await ana.get("/runs/next?mode=daily&first=1").expect(200);
+    expect(daily.body.inOrder).toBeUndefined();
   });
 
   it("bulk-adds cards in order, all or nothing", async () => {

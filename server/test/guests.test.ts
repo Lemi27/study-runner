@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { deleteGuest, deleteOldGuests } from "../src/lib/guestCleanup.js";
 import { prisma } from "../src/lib/prisma.js";
+import { FIRST_RUN } from "../src/study/demo.js";
 import { app, newLecture, newUser } from "./helpers.js";
 
 const DAY = 86_400_000;
@@ -21,6 +22,7 @@ async function newGuest() {
     guest,
     get: (path: string) => request(app).get(path).set(auth),
     post: (path: string, data: object = {}) => request(app).post(path).set(auth).send(data),
+    delete: (path: string) => request(app).delete(path).set(auth),
   };
 }
 
@@ -64,15 +66,17 @@ describe("a demo guest", () => {
     expect(home).toMatchObject({ streak: { count: 7, atRisk: false }, today: { answered: 0, goalMet: false } });
     expect(home.cards.due).toBeGreaterThanOrEqual(8);
     expect(home.cards.weak).toBeGreaterThanOrEqual(4);
-    expect(home.cards.new).toBeGreaterThanOrEqual(8);
-    expect(home.exams).toHaveLength(1);
+    expect(home.cards.new).toBeGreaterThanOrEqual(5);
+    expect(home.exams).toMatchObject([{ name: "Math Quiz", course: "Math" }]);
     expect(home.week.map((d: { goalMet: boolean }) => d.goalMet)).toEqual([true, true, false, true, true, true, false]);
 
     const courses = (await guest.get("/courses").expect(200)).body;
-    expect(courses.map((c: { name: string }) => c.name)).toEqual(["Intro to Psychology", "Biology 101"]);
+    expect(courses.map((c: { name: string }) => c.name)).toEqual(["Math"]);
     const lectures = (await guest.get(`/courses/${courses[0].id}/lectures`).expect(200)).body;
-    expect(lectures).toHaveLength(3);
-    expect((await guest.get(`/runs?lectureId=${lectures[0].id}`).expect(200)).body.length).toBeGreaterThan(1);
+    expect(lectures).toHaveLength(5);
+    for (const { id } of lectures) {
+      expect((await guest.get(`/runs?lectureId=${id}`).expect(200)).body.length).toBeGreaterThan(0);
+    }
     expect((await guest.get("/exams").expect(200)).body[0].cards.weak).toBeGreaterThan(0);
 
     const next = (await guest.get("/runs/next?mode=daily").expect(200)).body;
@@ -80,6 +84,29 @@ describe("a demo guest", () => {
     const affordable = home.shop.filter((i: { owned: boolean; price: number }) => !i.owned && i.price <= home.coins);
     expect(affordable.length).toBeGreaterThan(0);
     await guest.post("/me/unlocks", { itemId: affordable[0].id }).expect(201);
+  });
+
+  it("first gets twelve questions in order, then normal runs", async () => {
+    const guest = await newGuest();
+    const [exam] = (await guest.get("/exams").expect(200)).body;
+    const asked = async (query: string) => (await guest.get(`/runs/next?${query}`).expect(200)).body;
+    const questions = (run: { cards: { question: string }[] }) => run.cards.map((c) => c.question);
+    for (const query of ["mode=daily&first=1", "mode=daily&first=1", `mode=exam&id=${exam.id}&first=1`]) {
+      const run = await asked(query);
+      expect(run.inOrder).toBe(true);
+      expect(questions(run)).toEqual(FIRST_RUN);
+      for (const card of run.cards) expect(card.wrong[0]).toHaveLength(2);
+    }
+    const later = await asked("mode=daily");
+    expect(later.inOrder).toBeUndefined();
+    expect(questions(later)).not.toEqual(FIRST_RUN);
+
+    // Without one of its cards there is no set run, so a normal one starts.
+    const { id, courseId, lectureId } = (await asked("mode=daily&first=1")).cards[0];
+    await guest.delete(`/courses/${courseId}/lectures/${lectureId}/flashcards/${id}`).expect(204);
+    const changed = await asked("mode=daily&first=1");
+    expect(changed.inOrder).toBeUndefined();
+    expect(changed.cards).toHaveLength(12);
   });
 
   it("is separate from every other guest and stays the same one after a refresh", async () => {
@@ -150,6 +177,30 @@ describe("cleanup", () => {
 describe("the local demo login", () => {
   it("can't be created by signing up", async () => {
     await request(app).post("/auth/register").send({ email: "Demo@Study.Runner", password: "demo-runner" }).expect(400);
+  });
+
+  it("starts over on request, and leaves every other account alone", async () => {
+    const [guest, real] = [await newGuest(), await newUser()];
+    const realId = (await prisma.user.findUniqueOrThrow({ where: { email: real.email } })).id;
+    await fill(real, realId);
+    const before = [await owned(guest.id), await owned(realId)];
+    const run = (...args: string[]) => {
+      const env = { ...process.env, NODE_ENV: "test" };
+      expect(spawnSync("npx", ["tsx", "scripts/demo-user.mts", ...args], { env, encoding: "utf8" })).toMatchObject({ status: 0 });
+    };
+    run();
+    const local = await prisma.user.findUniqueOrThrow({ where: { email: "demo@study.runner" } });
+    expect(local).toMatchObject({ isGuest: false, coins: 620 });
+    const fresh = await owned(local.id);
+    expect(fresh).toMatchObject({ courses: 1, lectures: 5, cards: 50, exams: 1 });
+    await prisma.course.create({ data: { name: "Extra", userId: local.id } });
+    await prisma.user.update({ where: { id: local.id }, data: { coins: 1 } });
+    run();
+    expect((await owned(local.id)).courses).toBe(2);
+    run("--reset");
+    expect(await owned(local.id)).toEqual(fresh);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: local.id } })).coins).toBe(620);
+    expect([await owned(guest.id), await owned(realId)]).toEqual(before);
   });
 
   it("isn't created in production or on another machine's database", () => {

@@ -138,7 +138,7 @@ export function Home() {
             <Link to="/courses" className="font-bold text-blue-dark underline underline-offset-4">
               Add your own course
             </Link>{" "}
-            or start with 36 ready-made cards.
+            or start with 50 ready-made cards.
           </p>
         )}
         {notice && (
