@@ -78,14 +78,19 @@ export function storeRun(
   writePending([...others, { userId, path, body, ...(draft && { draftAt: Date.now() }) }]);
 }
 
-/** The player left mid-run: what they answered is now the whole run. */
-export function endDraft(clientRunId: string) {
-  playing = null;
+/** The page is closing: the next one to open may send this draft. */
+export function releaseDraft(clientRunId: string) {
   writePending(
     readPending().map((r) =>
       r.body.clientRunId === clientRunId ? { userId: r.userId, path: r.path, body: r.body } : r,
     ),
   );
+}
+
+/** The player left mid-run: what they answered is now the whole run. */
+export function endDraft(clientRunId: string) {
+  playing = null;
+  releaseDraft(clientRunId);
 }
 
 /** The server read the run and refused it, so sending it again can't help. */
@@ -121,9 +126,9 @@ export async function sendStoredRun<T>(clientRunId: string): Promise<T | null> {
 }
 
 function isReady({ body, draftAt }: PendingRun) {
-  if (draftAt === undefined) return true;
+  if (body.clientRunId === playing) return false;
   // Another tab may still be playing a recent draft.
-  return body.clientRunId !== playing && Date.now() - draftAt > ABANDONED_AFTER;
+  return draftAt === undefined || Date.now() - draftAt > ABANDONED_AFTER;
 }
 
 async function flush(): Promise<number> {

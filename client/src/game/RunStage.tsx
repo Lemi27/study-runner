@@ -29,6 +29,8 @@ type RunStageProps = {
   onEnd: (result: RunResult) => void;
   /** Called after each answer, and when the app is hidden, with the run so far. */
   onProgress: (soFar: RunResult) => void;
+  /** Called when the page itself closes, perhaps for good. */
+  onClose: () => void;
   /** Called when the player leaves before answering anything. */
   onQuit: () => void;
 };
@@ -98,7 +100,7 @@ function soFar(game: Game): RunResult {
 const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 /** One run, full screen: the 3D world, the dashboard over it, and questions. */
-export function RunStage({ cards, pool, world, character, onEnd, onProgress, onQuit }: RunStageProps) {
+export function RunStage({ cards, pool, world, character, onEnd, onProgress, onClose, onQuit }: RunStageProps) {
   const stage = useRef<HTMLDivElement>(null);
   const [game] = useState(() => new Game({ cards, pool, random: Math.random }));
   const [sound] = useState(() => new Sound());
@@ -112,11 +114,11 @@ export function RunStage({ cards, pool, world, character, onEnd, onProgress, onQ
   const [failed, setFailed] = useState(false);
   const live = useRef({ paused: false, focus: null as number | null });
   const [watch] = useState(() => new FrameWatch());
-  const callbacks = useRef({ onEnd, onProgress });
+  const callbacks = useRef({ onEnd, onProgress, onClose });
 
   useEffect(() => {
-    callbacks.current = { onEnd, onProgress };
-  }, [onEnd, onProgress]);
+    callbacks.current = { onEnd, onProgress, onClose };
+  }, [onEnd, onProgress, onClose]);
   useEffect(() => {
     live.current = { paused: paused || resuming > 0, focus };
   }, [paused, resuming, focus]);
@@ -268,14 +270,22 @@ export function RunStage({ cards, pool, world, character, onEnd, onProgress, onQ
   }, [sound]);
 
   useEffect(() => {
+    let closing = false;
     const onHide = () => {
-      if (document.hidden) pause();
+      // Browsers report "hidden" again after a page closes.
+      if (document.hidden && !closing) pause();
+      if (!document.hidden) closing = false;
     };
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", pause);
+    const onLeave = () => {
+      pause();
+      closing = true;
+      callbacks.current.onClose();
+    };
+    window.addEventListener("pagehide", onLeave);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", pause);
+      window.removeEventListener("pagehide", onLeave);
     };
   }, [pause]);
 

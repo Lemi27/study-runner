@@ -10,7 +10,7 @@ import type { CharacterId } from "../game/view/character";
 import type { WorldId } from "../game/view/worlds";
 import { api } from "../lib/api";
 import { localDay } from "../lib/days";
-import { endDraft, flushPending, newRunId, storeRun } from "../lib/pendingRuns";
+import { endDraft, flushPending, newRunId, releaseDraft, storeRun } from "../lib/pendingRuns";
 import { useLoad } from "../lib/useLoad";
 import type { Home, NextRun } from "../types";
 
@@ -119,6 +119,7 @@ export function Run({ mode }: { mode: RunMode }) {
         world={data.home.world as WorldId}
         character={data.home.character as CharacterId}
         onProgress={(run) => store(run, true)}
+        onClose={() => releaseDraft(runId)}
         onEnd={(run) => {
           ended.current = runId;
           store(run, false);
