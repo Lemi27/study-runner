@@ -1,6 +1,9 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 
-type Pair = [question: string, answer: string];
+/** For local testing only (npm run demo). Sign-up refuses this address. */
+export const LOCAL_DEMO_EMAIL = "demo@study.runner";
+
+export type Pair = [question: string, answer: string];
 
 /** A ready-made course, so a new player can run straight away. */
 export const DEMO = {

@@ -6,6 +6,9 @@ import { prisma } from "../lib/prisma.js";
 import { clientKey } from "../lib/clientIp.js";
 import { JWT_SECRET } from "../lib/jwt.js";
 import { requireAuth } from "../middleware/auth.js";
+import { couldBeToday, isDay } from "../study/days.js";
+import { LOCAL_DEMO_EMAIL } from "../study/demo.js";
+import { createGuest } from "../study/guestData.js";
 
 export const authRouter = Router();
 
@@ -32,8 +35,19 @@ const registerLimiter = rateLimit({
   message: tooMany,
 });
 
-function issueToken(userId: string) {
-  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: TOKEN_LIFETIME });
+// Loose, because an office or campus can put many visitors behind one address.
+// Reopening the demo doesn't count: that continues the same guest.
+const guestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: Number(process.env.GUEST_LIMIT ?? 40),
+  skipFailedRequests: true,
+  keyGenerator: clientKey,
+  message: { error: "Many people have opened the demo from here. Try again in an hour." },
+});
+
+/** `guest` only tells the client what to show. It grants nothing. */
+function issueToken({ id: userId, isGuest }: { id: string; isGuest: boolean }) {
+  return jwt.sign({ userId, ...(isGuest && { guest: true }) }, JWT_SECRET, { expiresIn: TOKEN_LIFETIME });
 }
 
 function readCredentials(body: Record<string, unknown>) {
@@ -64,6 +78,9 @@ authRouter.post("/register", registerLimiter, async (req, res) => {
   if ("error" in input) return res.status(400).json({ error: input.error });
 
   const email = input.email.toLowerCase();
+  if (email === LOCAL_DEMO_EMAIL) {
+    return res.status(400).json({ error: "This address can't be used" });
+  }
   if ((await findUserByEmail(input.email)) === null) {
     const password = await bcrypt.hash(input.password, 10);
     // Two taps can race past the check above; only one row can be created.
@@ -89,7 +106,17 @@ authRouter.post("/login", loginLimiter, async (req, res) => {
   if (user === null || !(await bcrypt.compare(input.password, user.password))) {
     return res.status(401).json({ error: "Email or password is incorrect" });
   }
-  return res.status(200).json({ token: issueToken(user.id) });
+  return res.status(200).json({ token: issueToken(user) });
+});
+
+/** Starts a demo: a temporary account, filled with sample data. */
+authRouter.post("/guest", guestLimiter, async (req, res) => {
+  const { day } = req.body;
+  if (!isDay(day) || !couldBeToday(day, new Date())) {
+    return res.status(400).json({ error: "Your device's date looks wrong" });
+  }
+  const guest = await prisma.$transaction((tx) => createGuest(tx, day));
+  return res.status(201).json({ token: issueToken(guest) });
 });
 
 authRouter.post("/refresh", requireAuth, async (req, res) => {
@@ -97,5 +124,5 @@ authRouter.post("/refresh", requireAuth, async (req, res) => {
   if (user === null) {
     return res.status(401).json({ error: "User is unauthorized" });
   }
-  return res.status(200).json({ token: issueToken(user.id) });
+  return res.status(200).json({ token: issueToken(user) });
 });

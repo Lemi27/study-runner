@@ -27,6 +27,10 @@ model User {
   studyDays    StudyDay[]
   runs         Run[]
   exams        Exam[]
+  /// A temporary demo visitor. Only these accounts are ever cleaned up.
+  isGuest      Boolean       @default(false)
+  /// When the demo started; null for real accounts.
+  guestSince   DateTime?
 }
 
 model Course {
