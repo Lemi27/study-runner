@@ -242,6 +242,8 @@ it("a perfect run spends three to five minutes, allowing for reading", () => {
       answers++;
     }
   }
+  // Answers are what pays; coins on the road are a sprinkle on top.
+  expect(game.coinsCollected).toBeLessThan(130);
   const minutes = (game.runTime + answers * (COUNTDOWN + 6)) / 60;
   expect(minutes).toBeGreaterThan(3);
   expect(minutes).toBeLessThan(5);

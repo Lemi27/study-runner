@@ -197,11 +197,11 @@ export class Game {
       // The last question is done: a victory lap of coins, no obstacles.
       this.safePath = [];
       this.finishAt = start + 46;
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 9; i++) {
         this.coins.push({
           id: nextId(),
-          lane: Math.floor(i / 4),
-          at: start + i * 3,
+          lane: Math.floor(i / 3),
+          at: start + i * 4,
           y: 0.9,
           taken: false,
         });
@@ -264,7 +264,8 @@ export class Game {
     this.collect();
     this.collide();
 
-    if (this.finishAt !== null && this.distance >= this.finishAt) {
+    // Run on past the banner, so it doesn't hide the celebration.
+    if (this.finishAt !== null && this.distance >= this.finishAt + 7) {
       this.end("finished");
     }
   }

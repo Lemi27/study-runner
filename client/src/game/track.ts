@@ -142,11 +142,11 @@ export function buildSegment(
           taken: false,
         });
       }
-    } else if (row > 0 && random() < 0.45) {
+    } else if (row > 0 && random() < 0.3) {
       // A line that leads into the safe lane, clear of the previous row.
       const from = previousAt + LENGTHS.long + 0.8;
       const lane = before === safe || previousKind === null ? safe : before;
-      for (let c = at - 0.8; c > Math.max(from, at - 5.2); c -= 1.7) {
+      for (let c = at - 0.8; c > Math.max(from, at - 4); c -= 1.7) {
         segment.coins.push({ id: nextId(), lane, at: c, y: 0.9, taken: false });
       }
     }
