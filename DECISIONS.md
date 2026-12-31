@@ -38,7 +38,11 @@ The big choices behind the overhaul, newest phase last.
 - **Runs have a finish line.** Twelve questions, up to three more for misses,
   about four minutes.
 - **No real-time shadows.** Soft blobs instead, for phones. If most frames in
-  two seconds are slow, quality steps down by itself and is remembered.
+  two seconds are slow, quality steps down at the next question and is
+  remembered for three days. A phone that holds a steady 30 frames to save
+  battery isn't treated as slow.
+- **One swipe is one move,** however long. Changing lanes twice takes two swipes
+  or a clear turn, so a long flick never overshoots.
 
 ## Phase 3: a reason to open it
 
@@ -70,3 +74,20 @@ The big choices behind the overhaul, newest phase last.
   can make the browser reload the page.
 - **Rename and delete sit at the foot of each page,** not in every list row,
   where a thumb could hit them by accident.
+
+## Phase 5: look, review and release
+
+- **The pages are the notebook the game runs on.** White paper, one red margin
+  line, ruled rows, and chunky keys to press. No cards, gradients or shadows
+  behind boxes. The rules are in DESIGN.md.
+- **`npm start` applies migrations first.** Without them the new code can't log
+  anyone in. This is safe to automate because migrations only add.
+- **A run is stored after every answer.** Leaving by the back button counts what
+  was answered. After closing the app mid-run, the answers are sent the next
+  time it opens; if the phone gave no warning, after ten minutes, in case the
+  run is still open in another tab.
+- **A run that arrives late never undoes newer progress** on the same card.
+- **Lowering the daily goal can complete today for the streak, but pays no
+  bonus,** so the setting can't be used to earn coins.
+- **Sign-ups are limited to 30 an hour per address,** because a campus network
+  can put many people behind one.
