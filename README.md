@@ -100,7 +100,8 @@ the new tables won't be created and logging in will fail.
 **4. Check it.** Open `/health` on the API, log in with your normal account, see
 that your courses are there, and finish one run. Then open `/health/ip` on Wi-Fi
 and on mobile data: each should show that connection's own address. If both show
-the same one, everybody shares one login limit; set `TRUST_PROXY_HOPS`.
+the same one, everybody shares one login limit, and `server/src/lib/clientIp.ts`
+needs to read the address from somewhere else. Nothing else is affected.
 
 **To undo it,** redeploy the previous version on Railway and Vercel. The new
 tables can stay. Restore the backup only if data was damaged, and into a new,
