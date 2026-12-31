@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useState } from "react";
 import { CoinIcon } from "../components/CoinIcon";
+import { Quietly } from "../components/ErrorBoundary";
 import { LoadState } from "../components/LoadState";
 import { ErrorLine, Key, Tabs } from "../components/ui";
 import { api, errorMessage } from "../lib/api";
@@ -54,9 +55,11 @@ export function Locker() {
     <div className="min-h-svh bg-white pb-28">
       <div className="sticky top-0 z-[5] bg-white">
         <div className="relative h-[34svh] max-h-96 min-h-56 overflow-hidden bg-sky">
-          <Suspense>
-            <Showcase character={character} world={world} />
-          </Suspense>
+          <Quietly>
+            <Suspense>
+              <Showcase character={character} world={world} />
+            </Suspense>
+          </Quietly>
           <div className="absolute inset-x-0 top-0 mx-auto flex max-w-2xl items-start justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))]">
             <h1 className="shout outlined text-4xl">Locker</h1>
             <span className="flex min-h-11 items-center gap-1.5 rounded-full bg-ink pr-4 pl-2.5 text-lg font-black text-white tabular-nums">

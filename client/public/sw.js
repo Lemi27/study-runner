@@ -34,8 +34,10 @@ self.addEventListener("fetch", (event) => {
           if (response.ok) {
             const copy = response.clone();
             event.waitUntil(caches.open(CACHE).then((cache) => cache.put("/", copy)));
+            return response;
           }
-          return response;
+          // The app decides what each address shows, so any page will do.
+          return caches.match("/").then((stored) => stored ?? response);
         })
         .catch(async () => (await caches.match("/")) ?? Response.error()),
     );
