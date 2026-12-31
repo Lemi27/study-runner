@@ -28,7 +28,12 @@ flashcardsRouter.get<ListParams>("/", async (req, res) => {
   if (lecture === null) return res.status(404).json(NO_LECTURE);
   res
     .status(200)
-    .json(await prisma.flashcard.findMany({ where: { lectureId: lecture.id } }));
+    .json(
+      await prisma.flashcard.findMany({
+        where: { lectureId: lecture.id },
+        orderBy: { id: "asc" },
+      }),
+    );
 });
 
 flashcardsRouter.post<ListParams>("/", async (req, res) => {
@@ -47,6 +52,43 @@ flashcardsRouter.post<ListParams>("/", async (req, res) => {
     data: { question, answer, lectureId: lecture.id },
   });
   res.status(201).json(card);
+});
+
+const BULK_LIMIT = 500;
+
+/** Adds many cards, or none if any of them is unusable. */
+flashcardsRouter.post<ListParams>("/bulk", async (req, res) => {
+  const { courseId, lectureId } = req.params;
+  const lecture = await findOwnedLecture(courseId, lectureId, req.userId);
+  if (lecture === null) return res.status(404).json(NO_LECTURE);
+
+  const { cards } = req.body;
+  if (!Array.isArray(cards) || cards.length === 0) {
+    return res.status(400).json({ error: "There are no cards to save" });
+  }
+  if (cards.length > BULK_LIMIT) {
+    return res
+      .status(400)
+      .json({ error: `Save at most ${BULK_LIMIT} cards at a time` });
+  }
+  const data = cards.map((card) => ({
+    question: cleanText(card?.question),
+    answer: cleanText(card?.answer),
+  }));
+  const bad = data.findIndex((c) => c.question === null || c.answer === null);
+  if (bad >= 0) {
+    return res.status(400).json({
+      error: `Card ${bad + 1} needs a question and an answer, each under 2,000 characters`,
+    });
+  }
+  const { count } = await prisma.flashcard.createMany({
+    data: data.map(({ question, answer }) => ({
+      question: question!,
+      answer: answer!,
+      lectureId: lecture.id,
+    })),
+  });
+  res.status(201).json({ count });
 });
 
 flashcardsRouter.get<CardParams>("/:id", async (req, res) => {

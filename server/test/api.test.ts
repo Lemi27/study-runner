@@ -100,6 +100,22 @@ describe("courses, lectures and flashcards", () => {
     expect(next.body.cards).toHaveLength(12);
   });
 
+  it("bulk-adds cards in order, all or nothing", async () => {
+    const { base } = await newLecture(ana);
+    const cards = Array.from({ length: 60 }, (_, i) => ({ question: ` q${i} `, answer: `a${i}` }));
+    const bulk = (body: object, user = ana) => user.post(`${base}/flashcards/bulk`, body);
+    const bad = await bulk({ cards: [...cards, { question: "q", answer: "" }] }).expect(400);
+    expect(bad.body.error).toMatch(/Card 61/);
+    await bulk({ cards: [] }).expect(400);
+    await bulk({ cards: [null] }).expect(400);
+    await bulk({ cards: Array(501).fill(cards[0]) }).expect(400);
+    await bulk({ cards }, ben).expect(404);
+    expect((await ana.get(`${base}/flashcards`)).body).toHaveLength(0);
+    expect((await bulk({ cards }).expect(201)).body.count).toBe(60);
+    const saved = (await ana.get(`${base}/flashcards`)).body;
+    expect(saved.map((c: { question: string }) => c.question)).toEqual(cards.map((c) => c.question.trim()));
+  });
+
   it("answers 400, not 500, for malformed input", async () => {
     const { base } = await newLecture(ana);
     await ana.post("/courses", { name: 123 }).expect(400);
