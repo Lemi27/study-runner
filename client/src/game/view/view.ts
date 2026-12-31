@@ -607,6 +607,8 @@ export class GameView {
     });
     for (const thing of this.owned) thing.dispose();
     this.renderer.dispose();
+    // Browsers allow only a few 3D canvases and are slow to reclaim old ones.
+    this.renderer.forceContextLoss();
   }
 }
 
