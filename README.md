@@ -30,8 +30,8 @@ doors, one right answer, no timer.
 
 ## The demo
 
-`/demo` gives each visitor their own guest account with two sample courses, past
-runs, a streak, an exam and some coins. Opening it again in the same browser
+`/demo` gives each visitor their own guest account with a sample Math course of 50
+cards, past runs, a streak, an exam and some coins. Opening it again in the same browser
 continues the same guest. It never replaces a real account that is logged in.
 Guests are deleted seven days after they start; the server checks when it starts
 and every hour, and only ever deletes accounts marked `isGuest`. One address can
@@ -47,13 +47,14 @@ Needs Node 24. No Docker is needed; the database comes from npm.
     npm run db                  # terminal 1: a private Postgres on this machine
     npm run migrate             # once, and after pulling new migrations
     npm run dev                 # terminal 2: API on http://localhost:3000
-    npm run demo                # once: a demo account with 36 cards
+    npm run demo                # once: a demo account with the same sample data
 
     cd client
     npm install
     npm run dev                 # terminal 3: app on http://localhost:5173
 
-`npm run demo` prints the login. It is for local testing and refuses to run in
+`npm run demo` prints the login, and `npm run demo -- --reset` puts that account
+back to the start. It is for local testing and refuses to run in
 production or on another machine's database. Any new account can also add the demo course
 from its home screen.
 

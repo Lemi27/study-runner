@@ -99,7 +99,7 @@ The big choices behind the overhaul, newest phase last.
 - **The browser remembers its guest apart from the current login.** That's how
   the demo continues after "Leave demo" or a visit to a real account.
 - **A guest doesn't turn into a real account.** Sign-up starts empty, because
-  sample courses and coins would only be in the way.
+  sample cards and coins would only be in the way.
 - **Cleanup deletes explicitly instead of by database cascade.** It locks the
   account and checks `isGuest` and its start date first, then repeats the
   `isGuest` check in every statement.
@@ -108,3 +108,11 @@ The big choices behind the overhaul, newest phase last.
   never see what the app is about.
 - **One slow-server message for the whole app:** after six seconds of waiting,
   every page offers "Try again".
+- **The sample is arithmetic,** because anyone can answer it without studying
+  first. Tests solve all 50 questions again from their text.
+- **Sample cards carry their own wrong answers:** pairs from the other
+  sample cards, close in size, and balanced so the right one is the smallest,
+  middle or biggest number about equally often. Matched by question and answer,
+  so people's own cards keep the usual rules.
+- **A guest's first run is a fixed list, easy to hard,** for the daily and exam
+  buttons. A run of one lecture asks that lecture's cards as usual.
