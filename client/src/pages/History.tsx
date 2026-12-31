@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
+import { LoadState } from "../components/LoadState";
 import { api } from "../lib/api";
+import { useLoad } from "../lib/useLoad";
 import type { GameSession, Lecture } from "../types";
 
 export function History() {
@@ -8,29 +10,19 @@ export function History() {
     courseId: string;
     lectureId: string;
   }>();
-  const [lecture, setLecture] = useState<Lecture | null>(null);
-  const [sessions, setSessions] = useState<GameSession[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, retry } = useLoad(
+    useCallback(async () => {
+      const [lecture, sessions] = await Promise.all([
+        api.get<Lecture>(`/courses/${courseId}/lectures/${lectureId}`),
+        api.get<GameSession[]>(`/game-sessions?lectureId=${lectureId}`),
+      ]);
+      sessions.sort((a, b) => b.playedAt.localeCompare(a.playedAt));
+      return { lecture, sessions };
+    }, [courseId, lectureId]),
+  );
 
-  useEffect(() => {
-    api
-      .get(`/courses/${courseId}/lectures/${lectureId}`)
-      .then(setLecture)
-      .catch(() => setError("Couldn't load lecture"));
-    api
-      .get(`/game-sessions?lectureId=${lectureId}`)
-      .then((data: GameSession[]) => {
-        const sorted = [...data].sort(
-          (a, b) => new Date(b.playedAt).getTime() - new Date(a.playedAt).getTime(),
-        );
-        setSessions(sorted);
-      })
-      .catch(() => setError("Couldn't load session history"));
-  }, [courseId, lectureId]);
-
-  if (lecture === null || sessions === null) {
-    return <p className="p-8 text-sm text-gray-500">Loading...</p>;
-  }
+  if (data === null) return <LoadState error={error} onRetry={retry} />;
+  const { lecture, sessions } = data;
 
   return (
     <div className="mx-auto max-w-lg p-8">
@@ -41,8 +33,6 @@ export function History() {
         ← {lecture.name ?? "Untitled lecture"}
       </Link>
       <h1 className="mt-2 mb-6 text-2xl font-semibold">History</h1>
-
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
       <ul className="flex flex-col gap-2">
         {sessions.length === 0 && (

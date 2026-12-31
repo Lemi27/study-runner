@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
+import { api, errorMessage } from "../lib/api";
+import { sendStoredRun, storeRun } from "../lib/pendingRuns";
 import type { GameSession } from "../types";
 
 type ResultsProps = {
+  runId: string;
   courseId: string;
   lectureId: string;
   correctAnswers: number;
@@ -12,19 +15,27 @@ type ResultsProps = {
 };
 
 export function Results({
+  runId,
   courseId,
   lectureId,
   correctAnswers,
   totalQuestions,
   onPlayAgain,
 }: ResultsProps) {
+  const { userId } = useAuth();
   const [personalBest, setPersonalBest] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api
-      .post("/game-sessions", { lectureId, correctAnswers, totalQuestions })
-      .then(() => api.get(`/game-sessions?lectureId=${lectureId}`))
+    if (userId === null) return;
+    storeRun(userId, "/game-sessions", {
+      clientRunId: runId,
+      lectureId,
+      correctAnswers,
+      totalQuestions,
+    });
+    sendStoredRun(runId)
+      .then(() => api.get<GameSession[]>(`/game-sessions?lectureId=${lectureId}`))
       .then((sessions: GameSession[]) => {
         const best = sessions.reduce(
           (max, session) => Math.max(max, session.correctAnswers),
@@ -32,10 +43,8 @@ export function Results({
         );
         setPersonalBest(best);
       })
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Something went wrong"),
-      );
-  }, [lectureId, correctAnswers, totalQuestions]);
+      .catch((err) => setError(errorMessage(err)));
+  }, [userId, runId, lectureId, correctAnswers, totalQuestions]);
 
   return (
     <div className="flex flex-col items-center gap-3 py-8">

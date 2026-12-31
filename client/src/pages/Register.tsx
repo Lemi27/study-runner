@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { ApiError } from "../lib/api";
+import { errorMessage } from "../lib/api";
 
 export function Register() {
   const { register } = useAuth();
@@ -28,11 +28,7 @@ export function Register() {
       await register(email, password);
       navigate("/");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Something went wrong");
-      }
+      setError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }

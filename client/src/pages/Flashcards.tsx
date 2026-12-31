@@ -1,6 +1,8 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useState, type SubmitEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, ApiError } from "../lib/api";
+import { LoadState } from "../components/LoadState";
+import { api, errorMessage } from "../lib/api";
+import { useLoad } from "../lib/useLoad";
 import type { Flashcard, Lecture } from "../types";
 
 export function Flashcards() {
@@ -8,22 +10,18 @@ export function Flashcards() {
     courseId: string;
     lectureId: string;
   }>();
-  const [lecture, setLecture] = useState<Lecture | null>(null);
-  const [flashcards, setFlashcards] = useState<Flashcard[] | null>(null);
+  const base = `/courses/${courseId}/lectures/${lectureId}`;
+  const lectureLoad = useLoad(
+    useCallback(() => api.get<Lecture>(base), [base]),
+  );
+  const cardsLoad = useLoad(
+    useCallback(() => api.get<Flashcard[]>(`${base}/flashcards`), [base]),
+  );
+  const lecture = lectureLoad.data;
+  const { data: flashcards, setData: setFlashcards } = cardsLoad;
   const [newQuestion, setNewQuestion] = useState("");
   const [newAnswer, setNewAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .get(`/courses/${courseId}/lectures/${lectureId}`)
-      .then(setLecture)
-      .catch(() => setError("Couldn't load lecture"));
-    api
-      .get(`/courses/${courseId}/lectures/${lectureId}/flashcards`)
-      .then(setFlashcards)
-      .catch(() => setError("Couldn't load flashcards"));
-  }, [courseId, lectureId]);
 
   async function handleAddFlashcard(e: SubmitEvent) {
     e.preventDefault();
@@ -32,8 +30,9 @@ export function Flashcards() {
       return;
     }
 
+    setError(null);
     try {
-      const flashcard = await api.post(
+      const flashcard = await api.post<Flashcard>(
         `/courses/${courseId}/lectures/${lectureId}/flashcards`,
         { question: newQuestion, answer: newAnswer },
       );
@@ -41,7 +40,7 @@ export function Flashcards() {
       setNewQuestion("");
       setNewAnswer("");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong");
+      setError(errorMessage(err));
     }
   }
 
@@ -50,13 +49,14 @@ export function Flashcards() {
       return;
     }
 
+    setError(null);
     try {
       await api.delete(
         `/courses/${courseId}/lectures/${lectureId}/flashcards/${id}`,
       );
       setFlashcards((prev) => (prev ?? []).filter((f) => f.id !== id));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong");
+      setError(errorMessage(err));
     }
   }
 
@@ -75,7 +75,15 @@ export function Flashcards() {
   }
 
   if (lecture === null || flashcards === null) {
-    return <p className="p-8 text-sm text-gray-500">Loading...</p>;
+    return (
+      <LoadState
+        error={lectureLoad.error ?? cardsLoad.error}
+        onRetry={() => {
+          lectureLoad.retry();
+          cardsLoad.retry();
+        }}
+      />
+    );
   }
 
   return (

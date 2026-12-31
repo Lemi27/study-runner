@@ -1,31 +1,31 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useState, type SubmitEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { api, ApiError } from "../lib/api";
+import { LoadState } from "../components/LoadState";
+import { api, errorMessage } from "../lib/api";
+import { useLoad } from "../lib/useLoad";
 import type { Course } from "../types";
 
 export function Courses() {
-  const { logout } = useAuth();
-  const [courses, setCourses] = useState<Course[] | null>(null);
+  const { logout, notice } = useAuth();
+  const {
+    data: courses,
+    setData: setCourses,
+    error: loadError,
+    retry,
+  } = useLoad(useCallback(() => api.get<Course[]>("/courses"), []));
   const [newCourseName, setNewCourseName] = useState("");
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .get("/courses")
-      .then(setCourses)
-      .catch(() => setError("Couldn't load courses"));
-  }, []);
 
   async function handleAddCourse(e: SubmitEvent) {
     e.preventDefault();
     setError(null);
     try {
-      const course = await api.post("/courses", { name: newCourseName });
+      const course = await api.post<Course>("/courses", { name: newCourseName });
       setCourses((prev) => [...(prev ?? []), course]);
       setNewCourseName("");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong");
+      setError(errorMessage(err));
     }
   }
 
@@ -34,20 +34,17 @@ export function Courses() {
       return;
     }
 
+    setError(null);
     try {
       await api.delete(`/courses/${id}`);
       setCourses((prev) => (prev ?? []).filter((course) => course.id !== id));
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Something went wrong");
-      }
+      setError(errorMessage(err));
     }
   }
 
   if (courses === null) {
-    return <p className="p-8 text-sm text-gray-500">Loading courses...</p>;
+    return <LoadState error={loadError} onRetry={retry} />;
   }
 
   return (
@@ -59,6 +56,7 @@ export function Courses() {
         </button>
       </div>
 
+      {notice && <p className="mb-4 text-sm text-green-700">{notice}</p>}
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
       <ul className="mb-6 flex flex-col gap-2">

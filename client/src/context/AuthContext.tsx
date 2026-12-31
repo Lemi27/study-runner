@@ -1,8 +1,19 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { api } from "../lib/api";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { api, readToken, setExpiredListener, writeToken } from "../lib/api";
+import { flushPending, userIdFromToken } from "../lib/pendingRuns";
 
 type AuthContextValue = {
   token: string | null;
+  userId: string | null;
+  /** One line to show the user, such as why they were logged out. */
+  notice: string | null;
+  clearNotice: () => void;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
@@ -11,21 +22,41 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() =>
-    localStorage.getItem("token"),
-  );
+  const [token, setToken] = useState(readToken);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  function setAuthToken(newToken: string) {
-    localStorage.setItem("token", newToken);
-    setToken(newToken);
-  }
+  useEffect(() => {
+    setExpiredListener(() => {
+      setToken(null);
+      setNotice(
+        "Your login expired. Log in again to carry on. Finished runs are kept on this device.",
+      );
+    });
+    if (readToken() === null) return;
+    // Swap for a fresh token on every start, so regular use never logs out.
+    api
+      .post<{ token: string }>("/auth/refresh")
+      .then(({ token: fresh }) => {
+        writeToken(fresh);
+        setToken(fresh);
+        return flushPending();
+      })
+      .catch(() => {});
+  }, []);
 
   async function login(email: string, password: string) {
-    const { token: newToken } = await api.post("/auth/login", {
+    const { token: fresh } = await api.post<{ token: string }>("/auth/login", {
       email,
       password,
     });
-    setAuthToken(newToken);
+    writeToken(fresh);
+    const saved = await flushPending();
+    setNotice(
+      saved > 0
+        ? `Saved ${saved === 1 ? "the run" : `${saved} runs`} you finished while logged out.`
+        : null,
+    );
+    setToken(fresh);
   }
 
   async function register(email: string, password: string) {
@@ -34,12 +65,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
-    localStorage.removeItem("token");
+    writeToken(null);
+    setNotice(null);
     setToken(null);
   }
 
   return (
-    <AuthContext.Provider value={{ token, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        token,
+        userId: userIdFromToken(token),
+        notice,
+        clearNotice: () => setNotice(null),
+        login,
+        register,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

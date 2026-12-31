@@ -1,43 +1,43 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useState, type SubmitEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, ApiError } from "../lib/api";
+import { LoadState } from "../components/LoadState";
+import { api, errorMessage } from "../lib/api";
+import { useLoad } from "../lib/useLoad";
 import type { Course, Lecture } from "../types";
 
 export function Lectures() {
   const { courseId } = useParams<{ courseId: string }>();
-  const [course, setCourse] = useState<Course | null>(null);
-  const [lectures, setLectures] = useState<Lecture[] | null>(null);
-  const [flashcardCounts, setFlashcardCounts] = useState<Record<
-    string,
-    number
-  > | null>(null);
   const [newLectureName, setNewLectureName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const {
+    data,
+    setData,
+    error: loadError,
+    retry,
+  } = useLoad(
+    useCallback(async () => {
+      const [course, lectures] = await Promise.all([
+        api.get<Course>(`/courses/${courseId}`),
+        api.get<Lecture[]>(`/courses/${courseId}/lectures`),
+      ]);
+      const flashcardCounts = Object.fromEntries(
+        await Promise.all(
+          lectures.map(async ({ id }) => {
+            const path = `/courses/${courseId}/lectures/${id}/flashcards`;
+            return [id, (await api.get<unknown[]>(path)).length] as const;
+          }),
+        ),
+      );
+      return { course, lectures, flashcardCounts };
+    }, [courseId]),
+  );
 
-  useEffect(() => {
-    api
-      .get(`/courses/${courseId}`)
-      .then(setCourse)
-      .catch(() => setError("Couldn't load course"));
-    api
-      .get(`/courses/${courseId}/lectures`)
-      .then((data: Lecture[]) => {
-        setLectures(data);
-        return Promise.all(
-          data.map((lecture) =>
-            api
-              .get(`/courses/${courseId}/lectures/${lecture.id}/flashcards`)
-              .then((flashcards: unknown[]) => [lecture.id, flashcards.length] as const),
-          ),
-        );
-      })
-      .then((counts) => {
-        if (counts) {
-          setFlashcardCounts(Object.fromEntries(counts));
-        }
-      })
-      .catch(() => setError("Couldn't load lectures"));
-  }, [courseId]);
+  if (data === null) return <LoadState error={loadError} onRetry={retry} />;
+  const { course, lectures, flashcardCounts } = data;
+
+  function setLectures(update: (prev: Lecture[]) => Lecture[]) {
+    setData((prev) => prev && { ...prev, lectures: update(prev.lectures) });
+  }
 
   async function handleAddLecture(e: SubmitEvent) {
     e.preventDefault();
@@ -47,22 +47,19 @@ export function Lectures() {
     if (newLectureName.trim() !== "") {
       name = newLectureName;
     } else {
-      while (lectures?.some((lecture) => lecture.name === name)) {
+      while (lectures.some((lecture) => lecture.name === name)) {
         slot++;
         name = `Untitled (${slot})`;
       }
     }
 
+    setError(null);
     try {
-      const lecture = await api.post(`/courses/${courseId}/lectures`, { name });
-      setLectures((prev) => [...(prev ?? []), lecture]);
+      const lecture = await api.post<Lecture>(`/courses/${courseId}/lectures`, { name });
+      setLectures((prev) => [...prev, lecture]);
       setNewLectureName("");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError("Something went wrong");
-      }
+      setError(errorMessage(err));
     }
   }
 
@@ -75,16 +72,13 @@ export function Lectures() {
       return;
     }
 
+    setError(null);
     try {
       await api.delete(`/courses/${courseId}/lectures/${id}`);
-      setLectures((prev) => (prev ?? []).filter((l) => l.id !== id));
+      setLectures((prev) => prev.filter((l) => l.id !== id));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong");
+      setError(errorMessage(err));
     }
-  }
-
-  if (course === null || lectures === null || flashcardCounts === null) {
-    return <p className="p-8 text-sm text-gray-500">Loading...</p>;
   }
 
   return (

@@ -1,10 +1,10 @@
 import { useState, type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { ApiError } from "../lib/api";
+import { errorMessage } from "../lib/api";
 
 export function Login() {
-  const { login } = useAuth();
+  const { login, notice } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,9 +19,7 @@ export function Login() {
       await login(email, password);
       navigate("/");
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Something went wrong",
-      );
+      setError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -34,6 +32,7 @@ export function Login() {
         className="flex w-full max-w-sm flex-col gap-4"
       >
         <h1 className="text-2xl font-semibold">Log in</h1>
+        {notice && <p className="text-sm text-gray-600">{notice}</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex flex-col gap-1">
           <label htmlFor="email" className="text-sm text-gray-600">

@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Results } from "../components/Results";
 import { Runner } from "../components/Runner";
+import { canPlay } from "../game/questions";
+import { LoadState } from "../components/LoadState";
 import { api } from "../lib/api";
+import { newRunId } from "../lib/pendingRuns";
+import { useLoad } from "../lib/useLoad";
 import type { Flashcard, Lecture } from "../types";
 
 type GameResult = {
@@ -15,33 +19,28 @@ export function Play() {
     courseId: string;
     lectureId: string;
   }>();
-  const [lecture, setLecture] = useState<Lecture | null>(null);
-  const [flashcards, setFlashcards] = useState<Flashcard[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
-  const [runId, setRunId] = useState(0);
+  const [runId, setRunId] = useState(newRunId);
+  const { data, error, retry } = useLoad(
+    useCallback(async () => {
+      const base = `/courses/${courseId}/lectures/${lectureId}`;
+      const [lecture, flashcards] = await Promise.all([
+        api.get<Lecture>(base),
+        api.get<Flashcard[]>(`${base}/flashcards`),
+      ]);
+      return { lecture, flashcards };
+    }, [courseId, lectureId]),
+  );
 
   function handlePlayAgain() {
     setGameResult(null);
-    setRunId((id) => id + 1);
+    setRunId(newRunId());
   }
 
-  useEffect(() => {
-    api
-      .get(`/courses/${courseId}/lectures/${lectureId}`)
-      .then(setLecture)
-      .catch(() => setError("Couldn't load lecture"));
-    api
-      .get(`/courses/${courseId}/lectures/${lectureId}/flashcards`)
-      .then(setFlashcards)
-      .catch(() => setError("Couldn't load flashcards"));
-  }, [courseId, lectureId]);
+  if (data === null) return <LoadState error={error} onRetry={retry} />;
+  const { lecture, flashcards } = data;
 
-  if (lecture === null || flashcards === null) {
-    return <p className="p-8 text-sm text-gray-500">Loading...</p>;
-  }
-
-  if (flashcards.length < 2) {
+  if (!canPlay(flashcards)) {
     return (
       <div className="mx-auto max-w-lg p-8">
         <Link
@@ -51,7 +50,7 @@ export function Play() {
           ← {lecture.name ?? "Untitled lecture"}
         </Link>
         <p className="mt-4 text-sm text-gray-500">
-          This lecture needs at least 2 flashcards before you can play.
+          This lecture needs at least 2 flashcards with different answers before you can play.
         </p>
       </div>
     );
@@ -67,8 +66,6 @@ export function Play() {
       </Link>
       <h1 className="mt-2 mb-6 text-2xl font-semibold">Play</h1>
 
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-
       {gameResult === null ? (
         <Runner
           key={runId}
@@ -79,6 +76,7 @@ export function Play() {
         />
       ) : (
         <Results
+          runId={runId}
           courseId={courseId!}
           lectureId={lectureId!}
           correctAnswers={gameResult.correctAnswers}

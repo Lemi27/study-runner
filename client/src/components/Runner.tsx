@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { buildOptions } from "../game/questions";
+import { shuffled } from "../game/random";
 import type { Flashcard } from "../types";
 
 const CANVAS_WIDTH = 300;
@@ -148,23 +150,13 @@ function maybeTriggerGate(
   return null;
 }
 
-function generateOptions(
-  correct: Flashcard,
-  flashcards: Flashcard[],
-): string[] {
-  const others = flashcards.filter((flashcard) => flashcard.id !== correct.id);
-  const distractors = others.slice(0, 3).map((flashcard) => flashcard.answer);
-  const options = [correct.answer, ...distractors];
-  options.sort(() => Math.random() - 0.5);
-  return options;
-}
-
 type RunnerProps = {
   flashcards: Flashcard[];
   onGameOver: (correctAnswers: number, totalQuestions: number) => void;
 };
 
-export function Runner({ flashcards, onGameOver }: RunnerProps) {
+export function Runner({ flashcards: cards, onGameOver }: RunnerProps) {
+  const [flashcards] = useState(() => shuffled(cards, Math.random));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number | null>(null);
   const lastTimestampRef = useRef<number | null>(null);
@@ -231,7 +223,7 @@ export function Runner({ flashcards, onGameOver }: RunnerProps) {
             isPausedRef.current = true;
             setQuestion({
               flashcard: triggeredFlashcard,
-              options: generateOptions(triggeredFlashcard, flashcards),
+              options: buildOptions(triggeredFlashcard, flashcards, Math.random),
             });
           }
         }
