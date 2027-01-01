@@ -381,9 +381,8 @@ export class GameView {
     const scroll = game.distance - this.lastDistance;
     this.lastDistance = game.distance;
 
-    this.moveGround(game.distance);
+    this.moveWorld(game.distance, game.distance);
     this.flyPlanes();
-    this.placeScenery(game.distance);
     let shadow = this.placeObstacles(game);
     shadow = this.placeCoins(game, shadow);
     this.placeGates(game, dt);
@@ -403,10 +402,8 @@ export class GameView {
   showcase(dt: number) {
     if (this.time === 0) this.character.faceCamera();
     this.time += dt;
-    this.moveGround(0);
+    this.moveWorld(0, 6);
     this.flyPlanes();
-    this.placeScenery(6);
-    bend.uBend.value.x = 0;
     this.character.root.position.set(0, 0, 0);
     this.character.animate(dt, {
       mood: "wait",
@@ -435,6 +432,16 @@ export class GameView {
       this.scale.set(sx, sy, sz),
     );
     mesh.setMatrixAt(index, this.matrix);
+  }
+
+  private worldAt: number | null = null;
+
+  /** Nothing here moves unless the runner does, so standing still costs nothing. */
+  private moveWorld(distance: number, scenery: number) {
+    if (distance === this.worldAt) return;
+    this.worldAt = distance;
+    this.moveGround(distance);
+    this.placeScenery(scenery);
   }
 
   private moveGround(distance: number) {

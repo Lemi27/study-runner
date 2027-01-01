@@ -20,6 +20,8 @@ export class Particles {
   private readonly quaternion = new THREE.Quaternion();
   private readonly scale = new THREE.Vector3();
   private next = 0;
+  /** Some are in the air, or still need hiding. */
+  private busy = true;
   private readonly count: number;
 
   constructor(count: number) {
@@ -53,6 +55,7 @@ export class Particles {
     options: { speed?: number; size?: number; life?: number; gravity?: number; up?: number; spread?: number } = {},
   ) {
     const { speed = 5, size = 0.16, life = 0.8, gravity = 12, up = 4, spread = 0.2 } = options;
+    this.busy = true;
     const color = new THREE.Color();
     for (let i = 0; i < amount; i++) {
       const index = this.next;
@@ -77,10 +80,13 @@ export class Particles {
 
   /** `scroll` is how far the world moved towards the camera this frame. */
   update(dt: number, scroll: number) {
+    if (!this.busy) return;
+    this.busy = false;
     this.items.forEach((p, i) => {
       p.life -= dt;
       const alive = p.life > 0;
       if (alive) {
+        this.busy = true;
         p.velocity.y -= p.gravity * dt;
         p.position.addScaledVector(p.velocity, dt);
         p.position.z += scroll;
