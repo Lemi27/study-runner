@@ -1,58 +1,45 @@
-import { Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Courses } from "./pages/Courses";
+import { Demo } from "./pages/Demo";
+import { Exams } from "./pages/Exams";
 import { Flashcards } from "./pages/Flashcards";
 import { History } from "./pages/History";
+import { Home } from "./pages/Home";
+import { Import } from "./pages/Import";
 import { Lectures } from "./pages/Lectures";
+import { Locker } from "./pages/Locker";
 import { Login } from "./pages/Login";
-import { Play } from "./pages/Play";
 import { Register } from "./pages/Register";
+import { Run } from "./pages/Run";
+
+const LECTURE = "/courses/:courseId/lectures/:lectureId";
+
+const PAGES: [path: string, page: ReactNode][] = [
+  ["/", <Home />],
+  ["/run", <Run key="daily" mode="daily" />],
+  ["/run/exam/:examId", <Run key="exam" mode="exam" />],
+  ["/courses", <Courses />],
+  ["/courses/:courseId", <Lectures />],
+  [LECTURE, <Flashcards />],
+  [`${LECTURE}/play`, <Run key="lecture" mode="lecture" />],
+  [`${LECTURE}/history`, <History />],
+  [`${LECTURE}/import`, <Import />],
+  ["/exams", <Exams />],
+  ["/locker", <Locker />],
+];
 
 function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/demo" element={<Demo />} />
       <Route path="/register" element={<Register />} />
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <Courses />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/courses/:courseId"
-        element={
-          <ProtectedRoute>
-            <Lectures />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/courses/:courseId/lectures/:lectureId"
-        element={
-          <ProtectedRoute>
-            <Flashcards />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/courses/:courseId/lectures/:lectureId/play"
-        element={
-          <ProtectedRoute>
-            <Play />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/courses/:courseId/lectures/:lectureId/history"
-        element={
-          <ProtectedRoute>
-            <History />
-          </ProtectedRoute>
-        }
-      />
+      {PAGES.map(([path, page]) => (
+        <Route key={path} path={path} element={<ProtectedRoute>{page}</ProtectedRoute>} />
+      ))}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

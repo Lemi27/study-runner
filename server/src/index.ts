@@ -1,28 +1,23 @@
 import "dotenv/config";
-import express from "express";
-import cors from "cors";
-import { authRouter } from "./routes/auth.js";
-import { coursesRouter } from "./routes/courses.js";
-import { gameSessionsRouter } from "./routes/gameSessions.js";
+import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { createApp } from "./app.js";
+import { startGuestCleanup } from "./lib/guestCleanup.js";
 
-const app = express();
-const PORT = process.env.PORT ?? 3000;
-
-const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:5173")
-  .split(",")
-  .map((origin) => origin.trim());
-
-app.use(cors({ origin: allowedOrigins }));
-app.use(express.json());
-
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
+// New tables must exist before the new code runs, however the host starts this
+// file. It stops here if that fails. With nothing new to apply, it does nothing.
+const prismaCli = join(dirname(require.resolve("prisma/package.json")), "build/index.js");
+execFileSync(process.execPath, [prismaCli, "migrate", "deploy"], {
+  cwd: join(__dirname, ".."),
+  stdio: "inherit",
 });
 
-app.use("/auth", authRouter);
-app.use("/courses", coursesRouter);
-app.use("/game-sessions", gameSessionsRouter);
+const PORT = Number(process.env.PORT ?? 3000);
+// All addresses unless told otherwise, which hosting platforms need.
+const HOST = process.env.HOST;
 
-app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
-});
+const started = () => console.log(`Server listening on port ${PORT}`);
+if (HOST) createApp().listen(PORT, HOST, started);
+else createApp().listen(PORT, started);
+
+startGuestCleanup();

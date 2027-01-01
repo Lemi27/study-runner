@@ -10,3 +10,6 @@ dist
 .claude/skills
 .windsurf/skills
 skills-lock.json
+
+# Local Postgres data (npm run db)
+/.pgdata*

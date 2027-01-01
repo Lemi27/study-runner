@@ -1,65 +1,141 @@
 # Study Runner
 
-**[Try it live](https://studyrunner-lemi27.vercel.app/)**
+**[Try the demo](https://studyrunner-lemi27.vercel.app/demo)**: one tap, no account
+needed. Or [open the app](https://studyrunner-lemi27.vercel.app/) and sign up.
 
-A gamified studying app built as an endless-runner game, not a quiz with a game skin. Studying is the input mechanic, not the framed point of opening the app: you run, dodge obstacles, and periodically hit a **study gate** — gameplay pauses for an untimed flashcard question. Any mistake, a wrong answer or a collision, ends the session immediately: a single-life, arcade-style run rather than a shared hearts pool.
+An endless runner made of your own flashcards. You run down a notebook-paper
+road on a giant desk, dodge stationery, and stop at **study gates**: three
+doors, one right answer, no timer.
 
-The goal is to make studying feel as engaging as the habits it competes with (social media, gaming), borrowing short bite-sized sessions and a "beat your best run" personal-bests loop from apps like Duolingo, scoped down for MVP.
+![The runner on the notebook road](client/public/cover.jpg)
 
-## Status
+## What it does
 
-**MVP complete and deployed.** Backend (Course/Lecture/Flashcard/GameSession CRUD, hand-rolled JWT auth with per-user ownership on every route) and frontend (auth, full CRUD UI, the endless-runner gameplay loop, session history, and an auth-expiry fix) are all built, manually verified end-to-end, and live on Railway (API + Postgres) and Vercel (frontend). Currently in a manual beta-testing phase before returning to next-phase feature work.
+- **One button.** Home starts today's run, picked from cards that are due or
+  that you keep missing, across all your courses. A run takes 3 to 5 minutes.
+- **A 3D game.** Three lanes, jump, slide, coins, and speed that builds. Swipe on
+  a phone; arrow keys or WASD on a computer. Three lives.
+- **Misses come back.** A wrong answer shows the right one, returns later in the
+  same run, and comes back the next day.
+- **Reasons to return.** A small daily goal, a streak that forgives a missed day,
+  and coins that unlock characters and worlds. Right answers pay far more than
+  dodging.
+- **Exam mode.** Choose lectures and a date, see the countdown, and get runs
+  weighted towards weak cards.
+- **Fast card entry.** Paste many cards at once and fix them in a preview. "Copy
+  AI prompt" gives you a prompt to paste into Claude or Gemini with your notes.
+  The app itself never calls an AI service.
+- **Installs on your home screen,** and keeps unfinished and unsent runs on the
+  device until the server has them.
 
-## MVP Scope
+## The demo
 
-- Course and lecture organization, with **manual flashcard entry** (free and unlimited)
-- Flat lecture list per course: each lecture is a playable node, no connected level-map visual
-- Endless-runner gameplay (HTML5 Canvas, 3-lane dodge) with study gates; any wrong answer or collision ends the session immediately
-- Study-gate questions are multiple-choice, with wrong-answer options pulled from other flashcards in the same lecture (see Tradeoffs)
-- Each session records `correctAnswers`/`totalQuestions`; a per-lecture history list and a "personal best" figure are the replay incentive — no hearts/streaks/XP/coins/star-ratings, no cross-user leaderboard (content isn't standardized across users yet, so raw comparison wouldn't be fair)
-- Accounts (email/password), with ownership enforced on every resource
+`/demo` gives each visitor their own guest account with a sample Math course of 50
+cards, past runs, a streak, an exam and some coins. Opening it again in the same browser
+continues the same guest. It never replaces a real account that is logged in.
+Guests are deleted seven days after they start; the server checks when it starts
+and every hour, and only ever deletes accounts marked `isGuest`. One address can
+start 40 demos an hour (`GUEST_LIMIT` changes that).
 
-## Tradeoffs Made
+## Run it locally
 
-Decisions made to ship an MVP quickly, each with a known cost:
+Needs Node 24. No Docker is needed; the database comes from npm.
 
-- **Wrong-answer options are sibling flashcards' answers, not purpose-built distractors.** A study gate builds its multiple-choice options by grabbing 1–3 *other* flashcards' answers from the same lecture, rather than generating answers actually related to the question being asked. This is cheap (no schema changes, no AI cost) and matches how some existing study apps do it, but it means a distractor can be a unrelated to the question (e.g. a numeric answer from another flashcard showing up as an option for a definition question). Acceptable for MVP since it doesn't block the core loop, but it's a real UX rough edge, not just a hypothetical one.
-- **Hand-rolled JWT auth instead of a managed provider** (Clerk/Auth0/Supabase Auth). Slower to build and more can go wrong (password hashing, token handling), but deliberate: the goal was to actually learn how auth works.
-- **No AI-generated flashcards.** Manual entry only. Removes an entire subsystem (file parsing, prompting, billing/quota logic).
-- **Simplified single-life gameplay economy.** No hearts, streaks, XP, coins, or star ratings. Any mistake ends the run immediately, and the only tracked metric is `correctAnswers`/`totalQuestions` per session. The original design had five separate mini-systems doing this job; cut down to one to stay inside a reasonable MVP scope.
-- **Flat lecture list, no level-map visual.** A connected/branching map was in the original concept sketch but adds frontend complexity with no gameplay payoff for MVP; each lecture is just a node in a list.
-- **Session history is a plain chronological list, not a trend view.** The original "leaderboard of self" idea implied week-over-week trend tracking; what's built is a personal-best number plus a raw list of past runs, which lets you eyeball a trend but doesn't compute one.
+    cd server
+    npm install
+    cp .env.example .env        # then set JWT_SECRET to any long random text
+    npm run db                  # terminal 1: a private Postgres on this machine
+    npm run migrate             # once, and after pulling new migrations
+    npm run dev                 # terminal 2: API on http://localhost:3000
+    npm run demo                # once: a demo account with the same sample data
 
-## Next Phase
+    cd client
+    npm install
+    npm run dev                 # terminal 3: app on http://localhost:5173
 
-Not part of MVP, roughly in priority order:
+`npm run demo` prints the login, and `npm run demo -- --reset` puts that account
+back to the start. It is for local testing and refuses to run in
+production or on another machine's database. Any new account can also add the demo course
+from its home screen.
 
-- **Better distractor generation** — fix the sibling-answer tradeoff above, e.g. by generating options actually related to the question (likely ties into the AI-generation phase below) rather than pulling arbitrary sibling answers.
-- **AI-generated flashcards** from uploaded slides/notes/PDFs, metered usage (dev-side API key + free/paid quota per user).
-- **Exam mode** — combine multiple lectures into one session weighted toward weak cards, aimed directly at fighting cramming.
-- **Password reset via email.**
-- **Trend/week-over-week analytics** on top of the session history already being recorded.
-- **Native mobile app** (React Native via Expo) if the web version proves the demand is there to warrant a mobile app.
-- **Rooms/multiplayer** with shared content and cross-user leaderboards among classmates in the same class (shared content makes fair comparison possible, unlike solo-authored decks).
-- **Notifications** (streak/session reminders).
+### On your phone, from this machine
 
-## Tech Stack
+    ./scripts/phone.sh
 
-Full TypeScript stack:
+It builds the app and serves it on this machine's Tailscale address, which it
+prints. Only devices on your Tailscale network can open it, and it refuses to
+start unless `server/.env` points at a local database.
 
-- **Web:** React + Vite + TypeScript + Tailwind CSS, responsive and touch-friendly (mobile play is via browser, not a native app)
-- **Backend:** Express (Node.js) + TypeScript
-- **Database:** PostgreSQL + Prisma ORM
+## Tests
 
-## Hosting
+    cd server && npm test       # API, ownership, scheduling, rewards, streaks
+    cd client && npm test       # game rules, importer, saving runs, swipes
+    cd client && npm run e2e    # the built app in a browser, phone and desktop
 
-- **API + Postgres:** Railway (usage-based free tier, no forced database expiration) .Chosen over Render, whose free Postgres expires after 30 days.
-- **Frontend:** Vercel
+The server tests create and delete their own database. The game tests have a bot
+play hundreds of runs to prove every obstacle pattern can be survived. The browser
+tests build both halves and run them on a throwaway database; they need
+`npm install` in `server` and, once, `npx playwright install --only-shell chromium`
+in `client`. GitHub Actions runs all three on every push to `main` or `overhaul`
+and on pull requests.
 
+## Deploy
 
-## Project Structure
+The API and Postgres are on Railway, the client on Vercel. Merging to `main`
+deploys both if they are connected to this repository.
 
-```
-server/   Express API + Prisma schema/migrations
-client/   React + Vite frontend
-```
+The server applies new migrations each time it starts, before it takes requests,
+and stops if that fails. Migrations only ever add things, so the previous version still works on the new database.
+
+**1. Back up the production database.** Copy `DATABASE_PUBLIC_URL` from the
+Postgres service's Variables on Railway. The leading space keeps the address out
+of most shells' history.
+
+     pg_dump "PASTE_THE_URL_HERE" -Fc -f ~/study-runner-$(date +%F).dump
+    pg_restore -l ~/study-runner-$(date +%F).dump | grep "TABLE DATA"
+
+The second command must list your tables. Don't go on if it doesn't.
+
+**2. Check the settings.**
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| Railway, API service | Root directory | `server` |
+| | Start command | empty, `npm start` or `node dist/index.js` |
+| | Variables | `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_ORIGINS` |
+| Vercel | Root directory | `client` |
+| | `VITE_API_URL` | the API's full address, no slash at the end |
+
+**3. Merge into `main`** and wait for both deployments. Railway's log should say
+"All migrations have been successfully applied", then "Server listening".
+
+**4. Check it.** Open `/health` on the API, log in with your normal account, see
+that your courses are there, and finish one run. Open `/demo` in a private window. Then open `/health/ip` on Wi-Fi
+and on mobile data: each should show that connection's own address. If both show
+the same one, everybody shares one login limit, and `server/src/lib/clientIp.ts`
+needs to read the address from somewhere else. Nothing else is affected.
+
+**To undo it,** redeploy the previous version on Railway and Vercel. The new
+tables can stay. Restore the backup only if data was damaged, and into a new,
+empty database first:
+
+    pg_restore --no-owner -d "NEW_EMPTY_DATABASE_URL" ~/study-runner-DATE.dump
+
+## How it's built
+
+    client/          React, Vite, Tailwind, three.js
+      src/game/      the rules (no clock, canvas or sound), and view/, which draws them
+      src/lib/       API calls, runs waiting to be sent, the card importer
+    server/          Express, Prisma, PostgreSQL
+      src/routes/    one file per part of the API
+      src/study/     what is due, which cards to pick, coins, streaks
+    scripts/phone.sh serve the app to your own phone
+
+- [DECISIONS.md](DECISIONS.md): why things are the way they are
+- [DESIGN.md](DESIGN.md): the look, and its rules
+- [CREDITS.md](CREDITS.md): sources and licences
+- [PROGRESS.md](PROGRESS.md): what is done and what isn't
+
+## Not built
+
+Password reset by email, notifications, and playing with classmates.
