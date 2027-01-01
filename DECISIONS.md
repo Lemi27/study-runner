@@ -121,6 +121,10 @@ The big choices behind Study Runner, oldest first.
   `npm start`. A host with its own start command would have skipped them, and
   every login would have failed on the missing columns. This is safe to automate
   because migrations only add.
+- **It first asks the database whether any are missing.** One query takes
+  milliseconds, while starting Prisma's tool was most of the wait when a
+  sleeping server woke up. The tool still runs, and a failure still stops the
+  server, if a migration is missing or failed.
 - **Browser tests change the page's surroundings, not the app.** From outside,
   they supply a clear track (high "random" numbers), faster frame times and the
   app's own low picture quality. One test checks the built files for shortcuts.

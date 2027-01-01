@@ -30,7 +30,8 @@ The second command must list your tables. Don't go on if it doesn't.
 ## 3. Merge
 
 Merge into `main` and wait for both deployments. Railway's log should say
-"All migrations have been successfully applied", then "Server listening".
+"Server listening". If the merge has new migrations, "All migrations have been
+successfully applied" comes before it.
 
 ## 4. Check it
 
