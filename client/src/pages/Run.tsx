@@ -76,7 +76,7 @@ export function Run({ mode }: { mode: RunMode }) {
     [runId],
   );
 
-  if (data === null) return <LoadState error={error} onRetry={retry} />;
+  if (data === null) return <LoadState tabs={false} error={error} onRetry={retry} />;
 
   if (result !== null) {
     return (
@@ -112,7 +112,7 @@ export function Run({ mode }: { mode: RunMode }) {
   }
 
   return (
-    <Suspense fallback={<LoadState error={null} onRetry={retry} />}>
+    <Suspense fallback={<LoadState tabs={false} error={null} onRetry={retry} />}>
       <RunStage
         key={runId}
         cards={cards}
