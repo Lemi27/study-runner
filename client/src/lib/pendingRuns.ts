@@ -53,7 +53,7 @@ function remove(clientRunId: string) {
 
 export function newRunId(): string {
   // Not crypto.randomUUID: browsers hide it on plain-http addresses, which is
-  // how a phone may open the app from a home server.
+  // how a phone on the same Wi-Fi opens the app in development.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
