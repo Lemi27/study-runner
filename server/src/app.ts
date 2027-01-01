@@ -22,7 +22,9 @@ export function createApp() {
     .split(",")
     .map((origin) => origin.trim());
 
-  app.use(cors({ origin: allowedOrigins }));
+  // Browsers ask permission before each cross-origin request. Letting them keep
+  // the answer (Chrome allows two hours) saves a round trip on every repeat.
+  app.use(cors({ origin: allowedOrigins, maxAge: 7200 }));
   app.use(express.json({ limit: "1mb" }));
   app.use((req, res, next) => {
     // Express 5 leaves body undefined when nothing was sent.

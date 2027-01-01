@@ -71,6 +71,17 @@ describe("auth", () => {
   });
 });
 
+describe("requests from the app's own site", () => {
+  it("need permission only once in two hours, and only from there", async () => {
+    const ask = (origin: string) =>
+      request(app).options("/me").set({ Origin: origin, "Access-Control-Request-Method": "GET" }).expect(204);
+    const { headers } = await ask("http://localhost:5173");
+    expect(headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+    expect(headers["access-control-max-age"]).toBe("7200");
+    expect((await ask("https://elsewhere.example")).headers["access-control-allow-origin"]).toBeUndefined();
+  });
+});
+
 describe("visitor address", () => {
   it("uses X-Real-IP only on Railway, where the edge controls it", async () => {
     const ask = async () =>
