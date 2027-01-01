@@ -59,6 +59,11 @@ function forGame({ id, question, answer, lectureId, lecture }: FoundCard) {
   };
 }
 
+/** All the game needs of a card that only lends its answer as a wrong option. */
+function forPool({ question, answer, lectureId, lecture }: FoundCard) {
+  return { question, answer, lectureId, courseId: lecture.courseId };
+}
+
 /** Cards whose answers may be used as wrong options, closest ones first. */
 async function findPool(userId: string, chosen: FoundCard[]) {
   const lectureIds = [...new Set(chosen.map((c) => c.lectureId))];
@@ -113,7 +118,7 @@ runsRouter.get("/next", async (req, res) => {
     const set = await firstRun(userId, within);
     if (set !== null) {
       const pool = await findPool(userId, set);
-      return res.json({ title, inOrder: true, cards: set.map(forGame), pool: pool.map(forGame) });
+      return res.json({ title, inOrder: true, cards: set.map(forGame), pool: pool.map(forPool) });
     }
   }
 
@@ -123,8 +128,6 @@ runsRouter.get("/next", async (req, res) => {
     select: {
       id: true,
       dueAt: true,
-      intervalDays: true,
-      ease: true,
       reviewCount: true,
       missCount: true,
       rightInARow: true,
@@ -137,7 +140,7 @@ runsRouter.get("/next", async (req, res) => {
     select: cardFields,
   });
   const pool = chosen.length === 0 ? [] : await findPool(userId, chosen);
-  res.json({ title, cards: chosen.map(forGame), pool: pool.map(forGame) });
+  res.json({ title, cards: chosen.map(forGame), pool: pool.map(forPool) });
 });
 
 function readAnswers(value: unknown): Answer[] | null {

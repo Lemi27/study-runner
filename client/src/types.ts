@@ -76,7 +76,8 @@ export type NextRun = {
   /** The cards are in the order to ask them. */
   inOrder?: boolean;
   cards: RunCard[];
-  pool: RunCard[];
+  /** Cards that may lend their answers as wrong options. */
+  pool: Pick<RunCard, "question" | "answer" | "lectureId" | "courseId">[];
 };
 
 export type SavedRun = {

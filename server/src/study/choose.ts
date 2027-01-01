@@ -4,7 +4,7 @@ export const RUN_CARDS = 12;
 const NEW_PER_RUN = 5;
 
 type Random = () => number;
-type Studied = Schedule & { id: string };
+type Progress = Pick<Schedule, "dueAt" | "reviewCount" | "missCount" | "rightInARow">;
 
 function shuffled<T>(items: T[], random: Random): T[] {
   return items
@@ -18,7 +18,7 @@ function shuffled<T>(items: T[], random: Random): T[] {
  * first), with room kept for a few new ones. Whatever space is left goes to
  * more new cards, then to those due soonest.
  */
-export function chooseDue<T extends Studied>(
+export function chooseDue<T extends Progress>(
   cards: T[],
   now: Date,
   random: Random,
@@ -44,7 +44,7 @@ export function chooseDue<T extends Studied>(
 }
 
 /** How much an exam run wants a card. Shaky and unseen cards come up most. */
-export function examWeight(card: Schedule, now: Date): number {
+export function examWeight(card: Progress, now: Date): number {
   if (card.reviewCount === 0) return 4;
   const misses = card.missCount / card.reviewCount;
   let weight = 1 + misses * 4;
@@ -54,7 +54,7 @@ export function examWeight(card: Schedule, now: Date): number {
 }
 
 /** A random draw in which heavier cards are likelier, without repeats. */
-export function chooseForExam<T extends Studied>(
+export function chooseForExam<T extends Progress>(
   cards: T[],
   now: Date,
   random: Random,

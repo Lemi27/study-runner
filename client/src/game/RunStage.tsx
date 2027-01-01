@@ -4,7 +4,7 @@ import { steer } from "./bot";
 import { Game, MAX_LIVES, type GameEvent, type Move } from "./game";
 import { listenForSwipes, moveForKey } from "./input";
 import { QuestionPanel } from "./QuestionPanel";
-import type { Card } from "./questions";
+import type { Card, Lender } from "./questions";
 import type { Review } from "./deck";
 import { Sound } from "./sound";
 import type { CharacterId } from "./view/character";
@@ -22,7 +22,7 @@ export type RunResult = {
 type RunStageProps = {
   cards: Card[];
   /** Cards that may lend their answers as wrong options, nearest first. */
-  pool: Card[];
+  pool: Lender[];
   world: WorldId;
   character: CharacterId;
   /** A demo visitor's first run: a question after five seconds. */
