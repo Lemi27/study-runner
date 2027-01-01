@@ -16,6 +16,7 @@ export function Exams() {
       const [exams, courses] = await Promise.all([api.get<Exam[]>("/exams"), api.get<Course[]>("/courses")]);
       return { exams, courses };
     }, []),
+    "exams",
   );
   if (data === null) return <LoadState error={error} onRetry={retry} />;
   const { exams, courses } = data;

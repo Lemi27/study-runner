@@ -37,6 +37,7 @@ export function Flashcards() {
       ]);
       return { course, lecture, cards };
     }, [courseId, base]),
+    base,
   );
   const [draft, setDraft] = useState(EMPTY);
   const [editing, setEditing] = useState<(Draft & { id: string }) | null>(null);

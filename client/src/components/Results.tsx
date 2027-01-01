@@ -4,6 +4,8 @@ import { isShort } from "../game/questions";
 import { primeSound } from "../game/sound";
 import { errorMessage } from "../lib/api";
 import { flushPending, isRejected, sendStoredRun } from "../lib/pendingRuns";
+import { remember } from "../lib/pageCache";
+import { pageKey } from "../lib/useLoad";
 import type { RunCard, SavedRun } from "../types";
 import { CoinIcon } from "./CoinIcon";
 import { ErrorLine, Key, KeyLink } from "./ui";
@@ -29,7 +31,10 @@ export function Results({ runId, cards, result, doneTo, onPlayAgain }: ResultsPr
     let gone = false;
     sendStoredRun<SavedRun>(runId).then(
       (answer) => {
-        if (!gone && answer) setSaved(answer);
+        if (!gone && answer) {
+          setSaved(answer);
+          remember(pageKey("home"), answer.home);
+        }
         void flushPending();
       },
       (err) => {

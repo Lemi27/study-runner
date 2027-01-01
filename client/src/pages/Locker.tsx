@@ -15,6 +15,7 @@ const Showcase = lazy(() => import("../game/Showcase"));
 export function Locker() {
   const { data: home, setData, error, retry } = useLoad(
     useCallback(() => api.get<Home>(`/me?day=${localDay()}`), []),
+    "home",
   );
   const [trying, setTrying] = useState<ShopItem | null>(null);
   const [busy, setBusy] = useState(false);
