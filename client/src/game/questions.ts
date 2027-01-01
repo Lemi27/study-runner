@@ -83,7 +83,12 @@ export function buildOptions(
   );
 }
 
+const canAsk = (card: Card, pool: readonly Lender[]) => wrongAnswers(card, pool, 1, () => 0).length > 0;
+
 /** The cards that can be asked: those with at least one possible wrong answer. */
 export function askable<T extends Card>(cards: readonly T[], pool: readonly Lender[]): T[] {
-  return cards.filter((card) => wrongAnswers(card, pool, 1, () => 0).length > 0);
+  return cards.filter((card) => canAsk(card, pool));
 }
+
+/** Whether a run of just these cards has anything to ask. Stops at the first. */
+export const canRun = (cards: readonly Card[]) => cards.some((card) => canAsk(card, cards));
