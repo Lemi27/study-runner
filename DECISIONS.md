@@ -116,3 +116,14 @@ The big choices behind the overhaul, newest phase last.
   so people's own cards keep the usual rules.
 - **A guest's first run is a fixed list, easy to hard,** for the daily and exam
   buttons. A run of one lecture asks that lecture's cards as usual.
+
+## Release
+
+- **The server applies migrations itself**, in `index.ts`, instead of in
+  `npm start`. A host with its own start command would have skipped them, and
+  every login would have failed on the missing columns.
+- **Browser tests change the page's surroundings, not the app.** From outside,
+  they supply a clear track (high "random" numbers), faster frame times and the
+  app's own low picture quality. One test checks the built files for shortcuts.
+  The full-run test skips drawing; the demo test draws for real.
+- **No automatic retries**, so a test that only sometimes passes gets noticed.

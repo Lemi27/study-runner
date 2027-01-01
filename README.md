@@ -70,19 +70,22 @@ start unless `server/.env` points at a local database.
 
     cd server && npm test       # API, ownership, scheduling, rewards, streaks
     cd client && npm test       # game rules, importer, saving runs, swipes
+    cd client && npm run e2e    # the built app in a browser, phone and desktop
 
 The server tests create and delete their own database. The game tests have a bot
-play hundreds of runs to prove every obstacle pattern can be survived. GitHub
-Actions runs both, plus the builds, on every push to `main` or `overhaul` and on
-pull requests.
+play hundreds of runs to prove every obstacle pattern can be survived. The browser
+tests build both halves and run them on a throwaway database; they need
+`npm install` in `server` and, once, `npx playwright install --only-shell chromium`
+in `client`. GitHub Actions runs all three on every push to `main` or `overhaul`
+and on pull requests.
 
 ## Deploy
 
 The API and Postgres are on Railway, the client on Vercel. Merging to `main`
 deploys both if they are connected to this repository.
 
-`npm start` applies new migrations, then starts the server. Migrations only ever
-add things, so the previous version still works on the new database.
+The server applies new migrations each time it starts, before it takes requests,
+and stops if that fails. Migrations only ever add things, so the previous version still works on the new database.
 
 **1. Back up the production database.** Copy `DATABASE_PUBLIC_URL` from the
 Postgres service's Variables on Railway. The leading space keeps the address out
@@ -98,13 +101,10 @@ The second command must list your tables. Don't go on if it doesn't.
 | Where | Setting | Value |
 | --- | --- | --- |
 | Railway, API service | Root directory | `server` |
-| | Start command | empty, or `npm start` |
+| | Start command | empty, `npm start` or `node dist/index.js` |
 | | Variables | `DATABASE_URL`, `JWT_SECRET`, `ALLOWED_ORIGINS` |
 | Vercel | Root directory | `client` |
 | | `VITE_API_URL` | the API's full address, no slash at the end |
-
-If Railway's start command is `node dist/index.js`, change it to `npm start`, or
-the new tables won't be created and logging in will fail.
 
 **3. Merge into `main`** and wait for both deployments. Railway's log should say
 "All migrations have been successfully applied", then "Server listening".

@@ -13,6 +13,7 @@ Branch: `overhaul`. Plan: five phases, tagged `phase-1` to `phase-5`.
 - No-login demo: `/demo`, guest accounts, cleanup after seven days
 - The upgrade was rehearsed on a copy: old version with data, backup, new
   version, back to the old version. Nothing was lost.
+- Browser tests (`client/e2e`), a security check, and migrations on every start
 
 ## Next
 
