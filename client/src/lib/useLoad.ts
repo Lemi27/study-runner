@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage, readToken } from "./api";
-import { changesDone, recall, remember, watchChanges } from "./pageCache";
+import { changesDone, forget, recall, remember, watchChanges } from "./pageCache";
 import { userIdFromToken } from "./token";
 
 /** A page's name in the cache. It holds the user's id, so nobody gets another's. */
@@ -28,11 +28,15 @@ export function useLoad<T>(load: () => Promise<T>, page?: string) {
     setError(null);
 
     async function attempt(): Promise<void> {
+      // Whoever is logged in now is whose data comes back. Another tab may have
+      // changed that since this page was drawn.
+      const key = page === undefined ? null : pageKey(page);
       const unchanged = watchChanges();
       try {
         const value = await load();
         if (gone()) return;
-        const sure = unchanged();
+        // A page without a name, such as a run's cards, loads only when asked.
+        const sure = key === null || unchanged();
         // Never put an answer from before an edit over what the edit shows.
         setShown((now) => (sure || now.key !== key || now.data === null ? { key, data: value } : now));
         if (sure) return;
@@ -41,23 +45,27 @@ export function useLoad<T>(load: () => Promise<T>, page?: string) {
       } catch (err) {
         if (gone()) return;
         // Deleted since it was last shown.
-        if (err instanceof ApiError && err.status === 404) setShown({ key, data: null });
+        if (err instanceof ApiError && err.status === 404) {
+          if (key !== null) forget(key);
+          setShown({ key, data: null });
+        }
         setError(errorMessage(err));
       }
     }
     void attempt();
-  }, [load, key]);
+  }, [load, page]);
 
   useEffect(() => {
     retry();
     return () => {
       latest.current++;
     };
-  }, [retry]);
+  }, [retry, key]);
 
   useEffect(() => {
-    if (shown.key !== null && shown.data !== null) remember(shown.key, shown.data);
-  }, [shown]);
+    if (page === undefined || shown.data === null || shown.key !== pageKey(page)) return;
+    remember(shown.key, shown.data);
+  }, [shown, page]);
 
   const setData = (next: T | null | ((now: T | null) => T | null)) =>
     setShown((now) => {

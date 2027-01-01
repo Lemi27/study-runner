@@ -29,11 +29,13 @@ export function Results({ runId, cards, result, doneTo, onPlayAgain }: ResultsPr
   // The run is already stored on the device; this sends it.
   useEffect(() => {
     let gone = false;
+    const homeKey = pageKey("home");
     sendStoredRun<SavedRun>(runId).then(
       (answer) => {
         if (!gone && answer) {
           setSaved(answer);
-          remember(pageKey("home"), answer.home);
+          // Unless another tab logged somebody else in.
+          if (pageKey("home") === homeKey) remember(homeKey, answer.home);
         }
         void flushPending();
       },

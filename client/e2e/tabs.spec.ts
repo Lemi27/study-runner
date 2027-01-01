@@ -69,6 +69,52 @@ test("the next person to log in never sees the last one's pages", async ({ page,
   await expect(page.locator('body')).not.toContainText('Ancient Rome')
 })
 
+test('a login changed in another tab never mixes two users', async ({ page, request }) => {
+  const ana = await newAccount(request)
+  const ben = await newAccount(request)
+  await request.patch(`${API}/me`, { data: { dailyGoal: 5 }, headers: { Authorization: `Bearer ${ben.token}` } })
+  // As when another tab logs in: this page isn't told. Coming back to it refreshes it.
+  const becomes = (token: string) =>
+    page.evaluate((t) => {
+      localStorage.setItem('token', t)
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, token)
+  await openAs(page, ana.token, '/')
+  await expect(page.getByText('0 of 10 today')).toBeVisible()
+  await becomes(ben.token)
+  await expect(page.getByText('0 of 5 today')).toBeVisible()
+
+  await slowServer(page)
+  await becomes(ana.token)
+  await tab(page, 'Courses')
+  await tab(page, 'Run')
+  await expect(page.getByText('0 of 10 today')).toBeVisible()
+  await expect(page.getByText('0 of 5 today')).toHaveCount(0)
+})
+
+test.describe(() => {
+  test.use({ expectedErrors: [/status of 404 .*\/lectures\//] })
+
+  test('a lecture deleted elsewhere stays gone', async ({ page, request }) => {
+    const account = await newAccount(request)
+    const { course, lecture } = await newLecture(account, { 'First consul?': 'Brutus' })
+    await openAs(page, account.token, course)
+    await page.getByRole('link', { name: 'The Republic' }).click()
+    await expect(page.getByText('Brutus')).toBeVisible()
+    await page.getByRole('link', { name: 'Ancient Rome' }).click()
+    await request.delete(`${API}${lecture}`, { headers: { Authorization: `Bearer ${account.token}` } })
+    await page.goBack()
+    await expect(page.getByRole('alert')).toContainText("That didn't load")
+
+    await tab(page, 'Courses')
+    await expect(page.getByRole('link', { name: 'Ancient Rome' })).toBeVisible()
+    await slowServer(page)
+    await page.goBack()
+    await expect(page.getByRole('status')).toHaveText('Loading')
+    await expect(page.getByText('Brutus')).toHaveCount(0)
+  })
+})
+
 test('an edit shows everywhere, and an answer from before it never hides it', async ({ page, request }) => {
   const account = await newAccount(request)
   await newLecture(account, { 'First consul?': 'Brutus' })

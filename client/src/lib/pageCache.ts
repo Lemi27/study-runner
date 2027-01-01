@@ -13,6 +13,10 @@ export function remember(key: string, data: unknown) {
   pages.set(key, data);
 }
 
+export function forget(key: string) {
+  pages.delete(key);
+}
+
 export function forgetPages() {
   pages.clear();
 }
