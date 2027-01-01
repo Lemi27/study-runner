@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../src/lib/prisma.js";
+import { afterRun } from "../src/study/schedule.js";
 import { newLecture, newUser, type TestUser } from "./helpers.js";
 
 const today = new Date().toISOString().slice(0, 10);
@@ -61,6 +62,23 @@ describe("runs", () => {
     expect((await home()).cards.weak).toBe(1);
     const next = (await ana.get("/runs/next?mode=daily").expect(200)).body;
     expect(next.cards.map((c: { id: string }) => c.id)).toContain(cards[0].id);
+  });
+
+  it("give every card its own new schedule", async () => {
+    const { cards } = await newLecture(ana, 4);
+    const now = new Date();
+    const past = new Date(now.getTime() - 86_400_000);
+    const known = { dueAt: past, intervalDays: 4, ease: 2.5, reviewCount: 3, missCount: 1, rightInARow: 2, lastReviewedAt: past };
+    await prisma.flashcard.updateMany({ where: { id: { in: [cards[0].id, cards[1].id] } }, data: known });
+    const answers = [0, 1, 2].map((i) => ({ cardId: cards[i].id, correct: i !== 1 }));
+    await ana.post("/runs", run([], { answers, playedAt: now.toISOString() })).expect(201);
+
+    const fresh = { dueAt: null, intervalDays: 0, ease: 2.3, reviewCount: 0, missCount: 0, rightInARow: 0 };
+    const [a, b, c, d] = await prisma.flashcard.findMany({ where: { lectureId: cards[0].lectureId }, orderBy: { id: "asc" } });
+    expect(a).toMatchObject({ ...afterRun(known, true, now), lastReviewedAt: now, question: "Q0", answer: "A0" });
+    expect(b).toMatchObject({ ...afterRun(known, false, now), lastReviewedAt: now, question: "Q1" });
+    expect(c).toMatchObject({ ...afterRun(fresh, true, now), lastReviewedAt: now });
+    expect(d).toMatchObject({ ...fresh, lastReviewedAt: null });
   });
 
   it("don't let an older run that arrives late undo newer progress", async () => {
