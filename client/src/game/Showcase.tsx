@@ -32,6 +32,11 @@ export default function Showcase({ character, world }: ShowcaseProps) {
     resize.observe(box);
     view.resize(box.clientWidth, box.clientHeight);
 
+    // Scrolled out of sight, there's nothing to draw for.
+    let visible = true;
+    const sight = new IntersectionObserver((entries) => (visible = entries.at(-1)!.isIntersecting));
+    sight.observe(box);
+
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let last = performance.now();
@@ -39,7 +44,7 @@ export default function Showcase({ character, world }: ShowcaseProps) {
     function loop(now: number) {
       if (!still || drawn < 3) frame = requestAnimationFrame(loop);
       // Thirty frames a second is plenty here, and kinder to the battery.
-      if (now - last < 30) return;
+      if (!visible || now - last < 30) return;
       view.showcase(Math.min(0.1, (now - last) / 1000));
       last = now;
       drawn++;
@@ -48,6 +53,7 @@ export default function Showcase({ character, world }: ShowcaseProps) {
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
+      sight.disconnect();
       view.dispose();
       canvas.remove();
     };
