@@ -15,13 +15,18 @@ Branch: `overhaul`. Plan: five phases, tagged `phase-1` to `phase-5`.
   version, back to the old version. Nothing was lost.
 - Browser tests (`client/e2e`), a security check, and migrations on every start
 
+## Released
+
+Merged into `main` as `8f00526`; the version before it is tagged `before-overhaul`.
+Live and checked in a browser: `/demo`, a run, `/health` and `/health/ip`.
+
 ## Next
 
-- Merge and deploy (steps in README.md). Nothing here has touched production.
+- Nothing planned. See README.md for what isn't built.
 
 ## Known problems
 
-- Whether Railway passes `X-Real-IP` as documented must be checked after deploy
+- Whether Railway passes `X-Real-IP` as documented still needs checking
   (open `/health/ip` on two networks).
 - Frame rate on a real phone is untested: this machine has no usable GPU for
   headless browsers. Sound, swipe feel and installing are also untested on one.
