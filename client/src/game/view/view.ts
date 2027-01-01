@@ -27,7 +27,7 @@ export class GameView {
   private readonly world: World;
   private readonly solid = bent(new THREE.MeshLambertMaterial({ vertexColors: true }));
   private readonly obstacleMeshes = new Map<ObstacleKind, THREE.InstancedMesh[]>();
-  private readonly coins: THREE.InstancedMesh;
+  private coins!: THREE.InstancedMesh;
   private readonly shadows: THREE.InstancedMesh;
   private readonly road: THREE.Mesh;
   private readonly ground: THREE.Mesh;
@@ -35,8 +35,8 @@ export class GameView {
   private readonly scatter: Scatter[] = [];
   private readonly clouds: THREE.Mesh[] = [];
   private readonly planes: THREE.Mesh[] = [];
-  private readonly gate = new GateModel();
-  private readonly finish = buildFinish();
+  private gate!: GateModel;
+  private finish!: THREE.Group;
   private readonly particles: Particles;
   private readonly owned: { dispose(): void }[] = [];
 
@@ -57,7 +57,8 @@ export class GameView {
   /** The door the player is pointing at, while a question is open. */
   focus: number | null = null;
 
-  constructor(canvas: HTMLCanvasElement, options: { world: WorldId; character: CharacterId; quality: Quality }) {
+  /** With `showcase`, only what showcase() draws is built. */
+  constructor(canvas: HTMLCanvasElement, options: { world: WorldId; character: CharacterId; quality: Quality; showcase?: boolean }) {
     const settings = QUALITY[options.quality];
     this.world = WORLDS[options.world];
     this.renderer = new THREE.WebGLRenderer({
@@ -81,21 +82,7 @@ export class GameView {
     this.buildRails();
     this.buildScenery(settings.scenery);
 
-    for (const kind of Object.keys(OBSTACLES) as ObstacleKind[]) {
-      this.obstacleMeshes.set(
-        kind,
-        OBSTACLES[kind].map((build) => this.instanced(build(), this.solid, 40)),
-      );
-    }
-    this.coins = this.instanced(
-      new Shape()
-        .tube(0.42, 0.42, 0.13, "#ffc21a", { turn: [Math.PI / 2, 0, 0], sides: 22 })
-        .tube(0.33, 0.33, 0.16, "#ffe36b", { turn: [Math.PI / 2, 0, 0], sides: 22 })
-        .add(starGeometry(), "#ff9d00", { at: [0, 0, -0.1] })
-        .build(0.1),
-      this.solid,
-      90,
-    );
+    if (!options.showcase) this.buildTrack();
     this.shadows = this.instanced(
       new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       bent(
@@ -118,11 +105,32 @@ export class GameView {
     );
     this.shadows.renderOrder = 1;
 
-    this.scene.add(this.gate.root, this.finish);
     this.particles = new Particles(settings.particles);
     this.scene.add(this.particles.mesh);
     this.character = new Character(options.character);
     this.scene.add(this.character.root);
+  }
+
+  /** What only a run has on its road. The home picture does without. */
+  private buildTrack() {
+    for (const kind of Object.keys(OBSTACLES) as ObstacleKind[]) {
+      this.obstacleMeshes.set(
+        kind,
+        OBSTACLES[kind].map((build) => this.instanced(build(), this.solid, 40)),
+      );
+    }
+    this.coins = this.instanced(
+      new Shape()
+        .tube(0.42, 0.42, 0.13, "#ffc21a", { turn: [Math.PI / 2, 0, 0], sides: 22 })
+        .tube(0.33, 0.33, 0.16, "#ffe36b", { turn: [Math.PI / 2, 0, 0], sides: 22 })
+        .add(starGeometry(), "#ff9d00", { at: [0, 0, -0.1] })
+        .build(0.1),
+      this.solid,
+      90,
+    );
+    this.gate = new GateModel();
+    this.finish = buildFinish();
+    this.scene.add(this.gate.root, this.finish);
   }
 
   private instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number) {
@@ -596,7 +604,6 @@ export class GameView {
 
   dispose() {
     this.character.dispose();
-    this.gate.dispose();
     this.particles.dispose();
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;

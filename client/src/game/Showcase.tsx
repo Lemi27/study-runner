@@ -21,6 +21,7 @@ export default function Showcase({ character, world }: ShowcaseProps) {
         world: world as WorldId,
         character: character as CharacterId,
         quality: savedQuality() === "high" ? "medium" : "low",
+        showcase: true,
       });
     } catch {
       // No 3D here. The page works without its picture.
