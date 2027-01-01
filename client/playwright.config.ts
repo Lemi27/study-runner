@@ -42,7 +42,7 @@ export default defineConfig({
       stderr: 'pipe',
     },
     {
-      // Its own folder and port, so it can run beside scripts/phone.sh. Hence
+      // Its own folder and port, so it can run beside another preview. Hence
       // also --bypass-lock: Vite otherwise allows one preview per project.
       command: `npm run build -- --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --host 127.0.0.1 --port ${CLIENT_PORT} --strictPort --bypass-lock`,
       env: { VITE_API_URL: `http://127.0.0.1:${API_PORT}` },

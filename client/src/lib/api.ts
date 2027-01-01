@@ -1,5 +1,5 @@
-// In development, and when the built app is served from hp-server, "/api" is
-// proxied to the Express server. Production sets VITE_API_URL to its address.
+// In development and in a local preview, "/api" is proxied to the Express server.
+// Production sets VITE_API_URL to its address.
 const API_URL = import.meta.env.VITE_API_URL || "/api";
 const TOKEN_KEY = "token";
 

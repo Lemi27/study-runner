@@ -12,8 +12,8 @@ const proxy = {
   },
 }
 
-// Names this machine goes by on a Tailscale network, besides its address.
-const allowedHosts = ['.ts.net', hostname()]
+// Names the app may be opened by, besides localhost and an IP address.
+const allowedHosts = [hostname(), ...(process.env.ALLOWED_HOSTS?.split(',') ?? [])]
 
 // https://vite.dev/config/
 export default defineConfig({

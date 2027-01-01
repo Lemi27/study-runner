@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
-# Builds Study Runner and serves it to your own devices over Tailscale.
-# Uses the local database only. Ctrl+C stops everything it started.
+# Optional: serves the built app to your own devices over Tailscale, a private
+# network. For everyday phone testing, `npm run dev -- --host` in client/ on the
+# same Wi-Fi is enough; this also works away from home, and runs the real build.
+#
+#   ./scripts/phone.sh      then open the address it prints, with Tailscale on
+#
+# It builds both halves, starts Postgres if it isn't running, applies migrations,
+# and serves on this machine's Tailscale address only. It needs Tailscale, packages
+# installed in server/ and client/, and a server/.env that points at a local
+# database; otherwise it stops. Ctrl+C stops everything it started.
+# PHONE_ADDRESS, PHONE_PORT and API_PORT change where it listens.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
@@ -37,7 +46,7 @@ fi
 (cd client && VITE_API_URL= npm run -s build)
 
 (cd server && HOST=127.0.0.1 PORT=$api_port exec node dist/index.js) & pids+=($!)
-(cd client && API_TARGET="http://127.0.0.1:$api_port" exec node node_modules/vite/bin/vite.js preview --host "$address" --port "$port" --strictPort) & pids+=($!)
+(cd client && API_TARGET="http://127.0.0.1:$api_port" ALLOWED_HOSTS=.ts.net exec node node_modules/vite/bin/vite.js preview --host "$address" --port "$port" --strictPort) & pids+=($!)
 
 echo
 echo "On your phone, with Tailscale on, open:  http://$address:$port"
