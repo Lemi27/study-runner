@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { countCards } from "../study/cardCounts.js";
 import { addDays, couldBeToday, isDay, streak } from "../study/days.js";
-import { isWeak } from "../study/schedule.js";
 import { findItem, ITEMS } from "../study/shop.js";
 
 export const meRouter = Router();
@@ -21,12 +21,21 @@ async function ownsItem(userId: string, itemId: string, price: number) {
 /** Everything the home screen shows, for the player's own "today". */
 export async function readHome(userId: string, today: string, now = new Date()) {
   const [user, days, cards, exams] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, include: { unlocks: true } }),
-    prisma.studyDay.findMany({ where: { userId } }),
-    prisma.flashcard.findMany({
-      where: { lecture: { course: { userId } } },
-      select: { dueAt: true, missCount: true, rightInARow: true },
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        coins: true,
+        dailyGoal: true,
+        character: true,
+        world: true,
+        unlocks: { select: { itemId: true } },
+      },
     }),
+    prisma.studyDay.findMany({
+      where: { userId },
+      select: { day: true, answered: true, correct: true, goalMet: true },
+    }),
+    countCards(userId, now),
     prisma.exam.findMany({
       where: { userId, date: { gte: today } },
       orderBy: { date: "asc" },
@@ -54,12 +63,7 @@ export async function readHome(userId: string, today: string, now = new Date()) 
       const day = addDays(today, i - 6);
       return { day, goalMet: byDay.get(day)?.goalMet ?? false };
     }),
-    cards: {
-      total: cards.length,
-      new: cards.filter((c) => c.dueAt === null).length,
-      due: cards.filter((c) => c.dueAt !== null && c.dueAt <= now).length,
-      weak: cards.filter(isWeak).length,
-    },
+    cards,
     exams: exams.map(({ id, name, date, course }) => ({ id, name, date, course: course.name })),
     shop: ITEMS.map((item) => ({
       ...item,

@@ -2,8 +2,8 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { cleanText } from "../lib/text.js";
 import { requireAuth } from "../middleware/auth.js";
+import { countExamCards } from "../study/cardCounts.js";
 import { isDay } from "../study/days.js";
-import { isWeak } from "../study/schedule.js";
 
 export const examsRouter = Router();
 examsRouter.use(requireAuth);
@@ -29,38 +29,28 @@ async function readExam(body: Record<string, unknown>, userId: string) {
 }
 
 examsRouter.get("/", async (req, res) => {
-  const exams = await prisma.exam.findMany({
-    where: { userId: req.userId! },
-    orderBy: { date: "asc" },
-    include: {
-      course: { select: { name: true } },
-      lectures: {
-        select: {
-          lectureId: true,
-          lecture: {
-            select: {
-              flashcards: { select: { reviewCount: true, missCount: true, rightInARow: true } },
-            },
-          },
-        },
+  const userId = req.userId!;
+  const [exams, counts] = await Promise.all([
+    prisma.exam.findMany({
+      where: { userId },
+      orderBy: { date: "asc" },
+      include: {
+        course: { select: { name: true } },
+        lectures: { select: { lectureId: true } },
       },
-    },
-  });
-  res.json(
-    exams.map(({ lectures, course, ...exam }) => {
-      const cards = lectures.flatMap((l) => l.lecture.flashcards);
-      const unseen = cards.filter((c) => c.reviewCount === 0).length;
-      const weak = cards.filter(isWeak).length;
-      return {
-        id: exam.id,
-        name: exam.name,
-        date: exam.date,
-        courseId: exam.courseId,
-        course: course.name,
-        lectureIds: lectures.map((l) => l.lectureId),
-        cards: { total: cards.length, unseen, weak, solid: cards.length - unseen - weak },
-      };
     }),
+    countExamCards(userId),
+  ]);
+  res.json(
+    exams.map((exam) => ({
+      id: exam.id,
+      name: exam.name,
+      date: exam.date,
+      courseId: exam.courseId,
+      course: exam.course.name,
+      lectureIds: exam.lectures.map((l) => l.lectureId),
+      cards: counts.get(exam.id) ?? { total: 0, unseen: 0, weak: 0, solid: 0 },
+    })),
   );
 });
 
