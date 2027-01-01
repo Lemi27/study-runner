@@ -102,6 +102,8 @@ test.describe(() => {
     await page.getByRole('link', { name: 'The Republic' }).click()
     await expect(page.getByText('Brutus')).toBeVisible()
     await page.getByRole('link', { name: 'Ancient Rome' }).click()
+    // Going back before this page is drawn would never leave the lecture.
+    await expect(page.getByRole('heading', { name: 'Ancient Rome' })).toBeVisible()
     await request.delete(`${API}${lecture}`, { headers: { Authorization: `Bearer ${account.token}` } })
     await page.goBack()
     await expect(page.getByRole('alert')).toContainText("That didn't load")
