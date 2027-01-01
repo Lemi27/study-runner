@@ -4,6 +4,8 @@ import { isShort } from "../game/questions";
 import { primeSound } from "../game/sound";
 import { errorMessage } from "../lib/api";
 import { flushPending, isRejected, sendStoredRun } from "../lib/pendingRuns";
+import { remember } from "../lib/pageCache";
+import { pageKey } from "../lib/useLoad";
 import type { RunCard, SavedRun } from "../types";
 import { CoinIcon } from "./CoinIcon";
 import { ErrorLine, Key, KeyLink } from "./ui";
@@ -27,9 +29,14 @@ export function Results({ runId, cards, result, doneTo, onPlayAgain }: ResultsPr
   // The run is already stored on the device; this sends it.
   useEffect(() => {
     let gone = false;
+    const homeKey = pageKey("home");
     sendStoredRun<SavedRun>(runId).then(
       (answer) => {
-        if (!gone && answer) setSaved(answer);
+        if (!gone && answer) {
+          setSaved(answer);
+          // Unless another tab logged somebody else in.
+          if (pageKey("home") === homeKey) remember(homeKey, answer.home);
+        }
         void flushPending();
       },
       (err) => {

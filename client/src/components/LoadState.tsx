@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Key } from "./ui";
+import { Key, Tabs } from "./ui";
 
 type LoadStateProps = {
   error: string | null;
@@ -11,10 +11,11 @@ type LoadStateProps = {
 const SLOW = 6000;
 
 /** What a page shows until its data arrives: loading, or why it didn't. */
-export function LoadState(props: LoadStateProps) {
+export function LoadState({ tabs = true, ...props }: LoadStateProps & { tabs?: boolean }) {
   return (
     <div className="grid min-h-svh place-items-center p-8 text-center">
       <LoadMessage {...props} />
+      {tabs && <Tabs />}
     </div>
   );
 }

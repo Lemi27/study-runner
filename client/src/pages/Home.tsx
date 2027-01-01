@@ -44,6 +44,7 @@ export function Home() {
   const [problem, setProblem] = useState<string | null>(null);
   const { data: home, setData, error, retry } = useLoad(
     useCallback(() => api.get<HomeData>(`/me?day=${localDay()}`), []),
+    "home",
   );
 
   // The app can stay open for days, so look again whenever it comes back.

@@ -51,6 +51,7 @@ export async function newAccount(request: APIRequestContext) {
   expect((await request.post(`${API}/auth/register`, { data })).status()).toBe(201)
   const { token } = await (await request.post(`${API}/auth/login`, { data })).json()
   return {
+    email: data.email,
     token: token as string,
     async post(path: string, body: object) {
       const answer = await request.post(`${API}${path}`, { data: body, headers: { Authorization: `Bearer ${token}` } })

@@ -1,4 +1,12 @@
-import { expect, newEmail, PASSWORD, test } from './helpers.ts'
+import { API, expect, newEmail, PASSWORD, test } from './helpers.ts'
+
+test('the login page wakes the server without waiting for it', async ({ page }) => {
+  let asked = 0
+  await page.route(`${API}/health`, () => void asked++) // never answered
+  await page.goto('/login')
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeEnabled()
+  expect(asked).toBe(1)
+})
 
 test.describe(() => {
   test.use({ expectedErrors: [/status of 401 .*\/auth\/login/] })

@@ -81,6 +81,7 @@ export class GateModel {
     this.root.add(this.sign);
 
     const door = new THREE.PlaneGeometry(LANE_WIDTH - 0.44, 3.62);
+    const crossed = bent(new THREE.MeshBasicMaterial({ map: doorTexture("#8b90a8", "✕") }));
     for (let i = 0; i < 3; i++) {
       const x = (i - 1) * LANE_WIDTH;
       const mesh = new THREE.Mesh(
@@ -90,10 +91,7 @@ export class GateModel {
       mesh.position.set(x, 1.83, -0.45);
       this.doors.push(mesh);
       this.root.add(mesh);
-      const shut = new THREE.Mesh(
-        door,
-        bent(new THREE.MeshBasicMaterial({ map: doorTexture("#8b90a8", "✕") })),
-      );
+      const shut = new THREE.Mesh(door, crossed);
       shut.position.copy(mesh.position);
       shut.position.z += 0.02;
       shut.visible = false;
@@ -126,16 +124,6 @@ export class GateModel {
       const size = state.focus === i ? 1.05 : 1;
       door.scale.x += (size - door.scale.x) * (1 - Math.exp(-dt * 12));
       door.position.z = -0.45 + (state.focus === i ? 0.12 : 0);
-    });
-  }
-
-  dispose() {
-    this.root.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      const material = o.material as THREE.MeshBasicMaterial;
-      material.map?.dispose();
-      material.dispose();
     });
   }
 }

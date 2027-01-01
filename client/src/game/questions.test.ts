@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askable, buildOptions, normalise, type Card } from "./questions";
+import { askable, buildOptions, canRun, normalise, type Card } from "./questions";
 import { seededRandom, shuffled } from "./random";
 
 const card = (id: string, answer: string, question = `Q${id}`): Card => ({
@@ -91,6 +91,9 @@ describe("answer options", () => {
     expect(ask(card("1", "a"), card("2", " A "))).toBe(0);
     expect(ask(card("1", "a", "Same?"), card("2", "b", "Same?"))).toBe(0);
     expect(ask(card("1", "a"), card("2", "b"))).toBe(2);
+    expect(canRun([])).toBe(false);
+    expect(canRun([card("1", "a", "Same?"), card("2", "b", "Same?")])).toBe(false);
+    expect(canRun([card("1", "a"), card("2", "A"), card("3", "b")])).toBe(true);
   });
 
   it("takes wrong answers from the same lecture when it can", () => {

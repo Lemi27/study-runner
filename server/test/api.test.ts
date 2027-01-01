@@ -71,6 +71,17 @@ describe("auth", () => {
   });
 });
 
+describe("requests from the app's own site", () => {
+  it("need permission only once in two hours, and only from there", async () => {
+    const ask = (origin: string) =>
+      request(app).options("/me").set({ Origin: origin, "Access-Control-Request-Method": "GET" }).expect(204);
+    const { headers } = await ask("http://localhost:5173");
+    expect(headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+    expect(headers["access-control-max-age"]).toBe("7200");
+    expect((await ask("https://elsewhere.example")).headers["access-control-allow-origin"]).toBeUndefined();
+  });
+});
+
 describe("visitor address", () => {
   it("uses X-Real-IP only on Railway, where the edge controls it", async () => {
     const ask = async () =>
@@ -106,6 +117,25 @@ describe("courses, lectures and flashcards", () => {
     expect((await ana.get(`${base}/flashcards`)).body).toHaveLength(1);
     await ana.delete(`/courses/${course.id}`).expect(204);
     await ana.get(base).expect(404);
+  });
+
+  it("counts what each course and lecture holds", async () => {
+    const cleo = await newUser();
+    const { course, lecture } = await newLecture(cleo, 2);
+    await cleo.post(`/courses/${course.id}/lectures`, { name: "Empty" }).expect(201);
+    const { body: empty } = await cleo.post("/courses", { name: "Empty" }).expect(201);
+    const { body: courses } = await cleo.get("/courses").expect(200);
+    expect(courses).toEqual([{ ...course, _count: { lectures: 2 } }, { ...empty, _count: { lectures: 0 } }]);
+    const { body: lectures } = await cleo.get(`/courses/${course.id}/lectures`).expect(200);
+    expect(lectures).toEqual([{ ...lecture, flashcardCount: 2 }, expect.objectContaining({ name: "Empty", flashcardCount: 0 })]);
+  });
+
+  it("sends long lists compressed", async () => {
+    const { base } = await newLecture(ana);
+    await ana.post(`${base}/flashcards/bulk`, { cards: Array.from({ length: 20 }, (_, i) => ({ question: `q${i}`, answer: "a" })) });
+    const list = await ana.get(`${base}/flashcards`).set("Accept-Encoding", "gzip").expect(200);
+    expect(list.headers["content-encoding"]).toBe("gzip");
+    expect(list.body).toHaveLength(20);
   });
 
   it("adds a demo course that is ready to run", async () => {

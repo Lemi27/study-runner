@@ -1,10 +1,10 @@
-import { useCallback, useState, type SubmitEvent } from "react";
+import { memo, useCallback, useState, type SubmitEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { CardFields } from "../components/CardFields";
 import { LoadState } from "../components/LoadState";
 import { Rename } from "../components/Rename";
 import { ErrorLine, Key, KeyLink, Page, Quiet } from "../components/ui";
-import { askable, isShort } from "../game/questions";
+import { canRun, isShort } from "../game/questions";
 import { api, errorMessage } from "../lib/api";
 import { daysBetween, localDay } from "../lib/days";
 import type { Draft } from "../lib/importCards";
@@ -22,6 +22,26 @@ function standing(card: Flashcard): { text: string; tone: string } {
   return { text: days === 1 ? "Back tomorrow" : `Back in ${days} days`, tone: "text-mat-dark" };
 }
 
+type CardRowProps = { card: Flashcard; onEdit: (card: Draft & { id: string }) => void };
+
+/** One card in the list. Remembered, so typing below doesn't redraw hundreds. */
+const CardRow = memo(function CardRow({ card, onEdit }: CardRowProps) {
+  const { id, question, answer } = card;
+  const { text, tone } = standing(card);
+  return (
+    <li className="flex items-start justify-between gap-3 py-3">
+      <div className="min-w-0 break-words">
+        <p className={`${isShort(question) ? "text-2xl" : ""}`}>{question}</p>
+        <p className="text-lg font-black">{answer}</p>
+        <p className={`text-sm font-bold ${tone}`}>{text}</p>
+      </div>
+      <Quiet aria-label={`Edit: ${question}`} onClick={() => onEdit({ id, question, answer })}>
+        Edit
+      </Quiet>
+    </li>
+  );
+});
+
 /** One lecture: run it, import into it, and edit its cards. */
 export function Flashcards() {
   const { courseId, lectureId } = useParams<{ courseId: string; lectureId: string }>();
@@ -37,6 +57,7 @@ export function Flashcards() {
       ]);
       return { course, lecture, cards };
     }, [courseId, base]),
+    base,
   );
   const [draft, setDraft] = useState(EMPTY);
   const [editing, setEditing] = useState<(Draft & { id: string }) | null>(null);
@@ -90,7 +111,7 @@ export function Flashcards() {
     });
   }
 
-  const ready = askable(cards, cards).length > 0;
+  const ready = canRun(cards);
   return (
     <Page title={lecture.name ?? "Untitled lecture"} back={{ to: `/courses/${courseId}`, label: course.name }}>
       {imported !== undefined && (
@@ -146,22 +167,7 @@ export function Flashcards() {
                   </li>
                 );
               }
-              const { text, tone } = standing(card);
-              return (
-                <li key={card.id} className="flex items-start justify-between gap-3 py-3">
-                  <div className="min-w-0 break-words">
-                    <p className={`${isShort(card.question) ? "text-2xl" : ""}`}>{card.question}</p>
-                    <p className="text-lg font-black">{card.answer}</p>
-                    <p className={`text-sm font-bold ${tone}`}>{text}</p>
-                  </div>
-                  <Quiet
-                    aria-label={`Edit: ${card.question}`}
-                    onClick={() => setEditing({ id: card.id, question: card.question, answer: card.answer })}
-                  >
-                    Edit
-                  </Quiet>
-                </li>
-              );
+              return <CardRow key={card.id} card={card} onEdit={setEditing} />;
             })}
           </ul>
         </section>

@@ -16,9 +16,8 @@ import { useLoad } from "../lib/useLoad";
 import type { Home, NextRun } from "../types";
 
 // The 3D engine is most of the app's weight, so it loads on its own.
-const RunStage = lazy(() =>
-  import("../game/RunStage").then((m) => ({ default: m.RunStage })),
-);
+const loadStage = () => import("../game/RunStage");
+const RunStage = lazy(() => loadStage().then((m) => ({ default: m.RunStage })));
 
 export type RunMode = "daily" | "lecture" | "exam";
 
@@ -46,6 +45,11 @@ export function Run({ mode }: { mode: RunMode }) {
       return { ...next, home };
     }, [mode, id]),
   );
+
+  // Alongside the cards instead of after them. If it fails, drawing it tries again.
+  useEffect(() => {
+    loadStage().catch(() => {});
+  }, []);
 
   const store = useCallback(
     (run: RunResult, draft: boolean) => {
@@ -76,7 +80,7 @@ export function Run({ mode }: { mode: RunMode }) {
     [runId],
   );
 
-  if (data === null) return <LoadState error={error} onRetry={retry} />;
+  if (data === null) return <LoadState tabs={false} error={error} onRetry={retry} />;
 
   if (result !== null) {
     return (
@@ -112,7 +116,7 @@ export function Run({ mode }: { mode: RunMode }) {
   }
 
   return (
-    <Suspense fallback={<LoadState error={null} onRetry={retry} />}>
+    <Suspense fallback={<LoadState tabs={false} error={null} onRetry={retry} />}>
       <RunStage
         key={runId}
         cards={cards}

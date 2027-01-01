@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { cleanText } from "../lib/text.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -12,7 +13,7 @@ import {
   trackCoins,
   type Answer,
 } from "../study/rewards.js";
-import { afterRun } from "../study/schedule.js";
+import { afterRun, type Schedule } from "../study/schedule.js";
 import { readHome } from "./me.js";
 
 export const runsRouter = Router();
@@ -56,6 +57,11 @@ function forGame({ id, question, answer, lectureId, lecture }: FoundCard) {
     wrong: closeAnswers(question, answer),
     source: `${lecture.course.name}, ${lecture.name ?? "Untitled lecture"}`,
   };
+}
+
+/** All the game needs of a card that only lends its answer as a wrong option. */
+function forPool({ question, answer, lectureId, lecture }: FoundCard) {
+  return { question, answer, lectureId, courseId: lecture.courseId };
 }
 
 /** Cards whose answers may be used as wrong options, closest ones first. */
@@ -112,7 +118,7 @@ runsRouter.get("/next", async (req, res) => {
     const set = await firstRun(userId, within);
     if (set !== null) {
       const pool = await findPool(userId, set);
-      return res.json({ title, inOrder: true, cards: set.map(forGame), pool: pool.map(forGame) });
+      return res.json({ title, inOrder: true, cards: set.map(forGame), pool: pool.map(forPool) });
     }
   }
 
@@ -122,8 +128,6 @@ runsRouter.get("/next", async (req, res) => {
     select: {
       id: true,
       dueAt: true,
-      intervalDays: true,
-      ease: true,
       reviewCount: true,
       missCount: true,
       rightInARow: true,
@@ -136,7 +140,7 @@ runsRouter.get("/next", async (req, res) => {
     select: cardFields,
   });
   const pool = chosen.length === 0 ? [] : await findPool(userId, chosen);
-  res.json({ title, cards: chosen.map(forGame), pool: pool.map(forGame) });
+  res.json({ title, cards: chosen.map(forGame), pool: pool.map(forPool) });
 });
 
 function readAnswers(value: unknown): Answer[] | null {
@@ -149,6 +153,22 @@ function readAnswers(value: unknown): Answer[] | null {
 
 function isCount(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) < 100_000;
+}
+
+type Scheduled = Schedule & { id: string; lastReviewedAt: Date | null };
+
+/** Stores every card's new schedule in one statement. */
+async function saveSchedules(tx: Prisma.TransactionClient, cards: Scheduled[]) {
+  if (cards.length === 0) return;
+  await tx.$executeRaw`
+    UPDATE "Flashcard" AS card
+    SET "dueAt" = next."dueAt", "intervalDays" = next."intervalDays", ease = next.ease,
+      "reviewCount" = next."reviewCount", "missCount" = next."missCount",
+      "rightInARow" = next."rightInARow", "lastReviewedAt" = next."lastReviewedAt"
+    FROM jsonb_to_recordset(${JSON.stringify(cards)}::jsonb) AS next(
+      id text, "dueAt" timestamp(3), "intervalDays" int, ease float8, "reviewCount" int,
+      "missCount" int, "rightInARow" int, "lastReviewedAt" timestamp(3))
+    WHERE card.id = next.id`;
 }
 
 runsRouter.post("/", async (req, res) => {
@@ -188,42 +208,40 @@ runsRouter.post("/", async (req, res) => {
       : null,
   ]);
 
-  await prisma.$transaction(async (tx) => {
+  const run = await prisma.$transaction(async (tx) => {
     // One run at a time per person, so counts and coins always add up.
-    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR UPDATE`;
-    if ((await tx.run.findUnique({ where: { clientRunId: key } })) !== null) return;
+    const [user] = await tx.$queryRaw<{ dailyGoal: number }[]>`
+      SELECT "dailyGoal" FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    if (user === undefined) throw new Error("A run arrived for an account that is gone");
+    const already = await tx.run.findUnique({ where: { clientRunId: key } });
+    if (already !== null) return already;
 
-    const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     const cards = await tx.flashcard.findMany({
       where: {
         id: { in: answers.map((a) => a.cardId) },
         lecture: { course: { userId } },
       },
+      omit: { question: true, answer: true },
     });
     // Cards deleted since, or never theirs, don't count.
     const known = new Set(cards.map((c) => c.id));
     const counted = answers.filter((a) => known.has(a.cardId));
 
-    for (const card of cards) {
-      const first = counted.find((a) => a.cardId === card.id)!;
-      if (card.lastReviewedAt !== null && card.lastReviewedAt > playedAt) {
+    await saveSchedules(
+      tx,
+      cards.map((card) => {
+        const { correct } = counted.find((a) => a.cardId === card.id)!;
+        if (card.lastReviewedAt === null || card.lastReviewedAt <= playedAt) {
+          return { ...card, ...afterRun(card, correct, playedAt), lastReviewedAt: playedAt };
+        }
         // An older run arriving late: the card's newer schedule stands.
-        await tx.flashcard.update({
-          where: { id: card.id },
-          data: {
-            reviewCount: { increment: 1 },
-            ...(!first.correct && { missCount: { increment: 1 } }),
-          },
-        });
-        continue;
-      }
-      const { dueAt, intervalDays, ease, reviewCount, missCount, rightInARow } =
-        afterRun(card, first.correct, playedAt);
-      await tx.flashcard.update({
-        where: { id: card.id },
-        data: { dueAt, intervalDays, ease, reviewCount, missCount, rightInARow, lastReviewedAt: playedAt },
-      });
-    }
+        return {
+          ...card,
+          reviewCount: card.reviewCount + 1,
+          missCount: card.missCount + (correct ? 0 : 1),
+        };
+      }),
+    );
 
     const correct = counted.filter((a) => a.correct).length;
     const before = await tx.studyDay.findUnique({
@@ -246,7 +264,7 @@ runsRouter.post("/", async (req, res) => {
       trackCoins: trackCoins(coins, counted),
       bonusCoins: finishCoins(finished, counted) + (metNow ? GOAL_BONUS : 0),
     };
-    await tx.run.create({
+    const created = await tx.run.create({
       data: {
         clientRunId: key,
         userId,
@@ -266,10 +284,11 @@ runsRouter.post("/", async (req, res) => {
       data: {
         coins: { increment: earned.answerCoins + earned.trackCoins + earned.bonusCoins },
       },
+      select: { id: true },
     });
+    return created;
   });
 
-  const run = await prisma.run.findUniqueOrThrow({ where: { clientRunId: key } });
   res.status(201).json({ run, home: await readHome(userId, day, now) });
 });
 

@@ -10,6 +10,9 @@ export type Card = {
   wrong?: string[][];
 };
 
+/** A card that may lend its answer as a wrong option for others. */
+export type Lender = Pick<Card, "question" | "answer" | "lectureId" | "courseId">;
+
 /** Sums and single words. Shown larger, so signs like ² stay easy to read. */
 export const isShort = (question: string) => question.length <= 12;
 
@@ -24,7 +27,7 @@ function kind(answer: string): "number" | "short" | "long" {
 }
 
 /** Answers from the same lecture are the most believable; strangers the least. */
-function distance(a: Card, b: Card): number {
+function distance(a: Card, b: Lender): number {
   if (a.lectureId === b.lectureId) return 0;
   return a.courseId === b.courseId ? 1 : 2.5;
 }
@@ -37,7 +40,7 @@ function distance(a: Card, b: Card): number {
  */
 export function wrongAnswers(
   card: Card,
-  pool: readonly Card[],
+  pool: readonly Lender[],
   count: number,
   random: Random,
 ): string[] {
@@ -70,7 +73,7 @@ export function wrongAnswers(
 /** The right answer mixed in with up to `choices - 1` wrong ones. */
 export function buildOptions(
   card: Card,
-  pool: readonly Card[],
+  pool: readonly Lender[],
   random: Random,
   choices = 3,
 ): string[] {
@@ -80,7 +83,12 @@ export function buildOptions(
   );
 }
 
+const canAsk = (card: Card, pool: readonly Lender[]) => wrongAnswers(card, pool, 1, () => 0).length > 0;
+
 /** The cards that can be asked: those with at least one possible wrong answer. */
-export function askable<T extends Card>(cards: readonly T[], pool: readonly Card[]): T[] {
-  return cards.filter((card) => wrongAnswers(card, pool, 1, () => 0).length > 0);
+export function askable<T extends Card>(cards: readonly T[], pool: readonly Lender[]): T[] {
+  return cards.filter((card) => canAsk(card, pool));
 }
+
+/** Whether a run of just these cards has anything to ask. Stops at the first. */
+export const canRun = (cards: readonly Card[]) => cards.some((card) => canAsk(card, cards));

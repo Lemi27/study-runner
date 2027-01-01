@@ -18,6 +18,7 @@ export function History() {
       ]);
       return { lecture, runs };
     }, [base, lectureId]),
+    `${base}/history`,
   );
   if (data === null) return <LoadState error={error} onRetry={retry} />;
   const { lecture, runs } = data;

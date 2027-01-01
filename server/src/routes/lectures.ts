@@ -17,16 +17,18 @@ lecturesRouter.use("/:lectureId/flashcards", flashcardsRouter);
 lecturesRouter.get<CourseParams>("/", async (req, res) => {
   const course = await findOwnedCourse(req.params.courseId, req.userId);
   if (course === null) return res.status(404).json(NO_COURSE);
-  const lectures = await prisma.lecture.findMany({
-    where: { courseId: course.id },
-    orderBy: { id: "asc" },
-    include: { _count: { select: { flashcards: true } } },
-  });
+  // Counted apart: Prisma's own _count adds up every lecture in the database.
+  const [lectures, counts] = await Promise.all([
+    prisma.lecture.findMany({ where: { courseId: course.id }, orderBy: { id: "asc" } }),
+    prisma.flashcard.groupBy({
+      by: "lectureId",
+      where: { lecture: { courseId: course.id } },
+      _count: true,
+    }),
+  ]);
+  const cardsIn = new Map(counts.map((c) => [c.lectureId, c._count]));
   res.json(
-    lectures.map(({ _count, ...lecture }) => ({
-      ...lecture,
-      flashcardCount: _count.flashcards,
-    })),
+    lectures.map((lecture) => ({ ...lecture, flashcardCount: cardsIn.get(lecture.id) ?? 0 })),
   );
 });
 

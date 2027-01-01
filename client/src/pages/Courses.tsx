@@ -10,6 +10,7 @@ import type { Course } from "../types";
 export function Courses() {
   const { data: courses, setData, error, retry } = useLoad(
     useCallback(() => api.get<Course[]>("/courses"), []),
+    "courses",
   );
   if (courses === null) return <LoadState error={error} onRetry={retry} />;
 

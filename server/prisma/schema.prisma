@@ -40,6 +40,8 @@ model Course {
   user     User      @relation(fields: [userId], references: [id])
   lectures Lecture[]
   exams    Exam[]
+
+  @@index([userId])
 }
 
 model Lecture {
@@ -51,6 +53,8 @@ model Lecture {
   gameSessions GameSession[]
   runs         Run[]
   exams        ExamLecture[]
+
+  @@index([courseId])
 }
 
 model Flashcard {
@@ -82,6 +86,8 @@ model GameSession {
   userId         String
   lecture        Lecture  @relation(fields: [lectureId], references: [id], onDelete: Cascade)
   user           User     @relation(fields: [userId], references: [id])
+
+  @@index([lectureId])
 }
 
 /// A finished run. Replaces GameSession, which stays so old history and older
@@ -107,6 +113,8 @@ model Run {
   playedAt       DateTime
 
   @@index([userId, playedAt])
+  @@index([lectureId])
+  @@index([examId])
 }
 
 /// What one person did on one of their own calendar days ("2027-01-31").
@@ -144,6 +152,7 @@ model Exam {
   runs     Run[]
 
   @@index([userId])
+  @@index([courseId])
 }
 
 model ExamLecture {
@@ -153,4 +162,5 @@ model ExamLecture {
   lecture   Lecture @relation(fields: [lectureId], references: [id], onDelete: Cascade)
 
   @@id([examId, lectureId])
+  @@index([lectureId])
 }

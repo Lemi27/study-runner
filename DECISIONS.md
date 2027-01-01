@@ -121,8 +121,22 @@ The big choices behind Study Runner, oldest first.
   `npm start`. A host with its own start command would have skipped them, and
   every login would have failed on the missing columns. This is safe to automate
   because migrations only add.
+- **It first asks the database whether any are missing.** One query takes
+  milliseconds, while starting Prisma's tool was most of the wait when a
+  sleeping server woke up. The tool still runs, and a failure still stops the
+  server, if a migration is missing or failed.
 - **Browser tests change the page's surroundings, not the app.** From outside,
   they supply a clear track (high "random" numbers), faster frame times and the
   app's own low picture quality. One test checks the built files for shortcuts.
   The full-run test skips drawing; the demo test draws for real.
 - **No automatic retries**, so a test that only sometimes passes gets noticed.
+
+## Speed
+
+- **Pages show what they last loaded, then refresh.** It's kept in memory only,
+  under the user's id. Logging in or out and every edit clear all of it: simpler
+  than tracking what each edit touches, and never wrong.
+- **The database counts cards.** Two counting rules therefore exist in SQL as
+  well as in code, and a test compares them.
+- **The 3D picture is built after its page is on screen.** Building it takes a
+  phone a moment, and the buttons matter more.

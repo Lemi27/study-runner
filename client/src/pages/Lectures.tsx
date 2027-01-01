@@ -21,6 +21,7 @@ export function Lectures() {
       ]);
       return { course, lectures };
     }, [courseId]),
+    `course ${courseId}`,
   );
   if (data === null) return <LoadState error={error} onRetry={retry} />;
   const { course, lectures } = data;

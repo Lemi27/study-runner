@@ -1,5 +1,5 @@
 import { Deck } from "./deck";
-import { buildOptions, type Card } from "./questions";
+import { buildOptions, type Card, type Lender } from "./questions";
 import type { Random } from "./random";
 import {
   AIR_TIME,
@@ -78,7 +78,7 @@ export class Game {
   level = 0;
 
   readonly deck: Deck;
-  private readonly pool: readonly Card[];
+  private readonly pool: readonly Lender[];
   private readonly random: Random;
   private events: GameEvent[] = [];
   private carry = 0;
@@ -88,7 +88,7 @@ export class Game {
 
   constructor(options: {
     cards: readonly Card[];
-    pool: readonly Card[];
+    pool: readonly Lender[];
     random: Random;
     length?: number;
     /** Puts the first question about five seconds in. */

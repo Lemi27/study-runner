@@ -1,3 +1,6 @@
+import { change, forgetPages } from "./pageCache";
+import { userIdFromToken } from "./token";
+
 // In development and in a local preview, "/api" is proxied to the Express server.
 // Production sets VITE_API_URL to its address.
 const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -17,6 +20,8 @@ export function readToken(): string | null {
 }
 
 export function writeToken(token: string | null) {
+  // A fresh token for the same user keeps their pages.
+  if (token === null || userIdFromToken(token) !== userIdFromToken(readToken())) forgetPages();
   if (token === null) localStorage.removeItem(TOKEN_KEY);
   else localStorage.setItem(TOKEN_KEY, token);
 }
@@ -34,7 +39,13 @@ type Options = {
   signal?: AbortSignal;
 };
 
-async function request<T>(path: string, init: RequestInit = {}, options: Options = {}): Promise<T> {
+function request<T>(path: string, init: RequestInit = {}, options: Options = {}): Promise<T> {
+  // Logging in or out changes no data; writeToken takes care of that.
+  const reads = init.method === undefined || path.startsWith("/auth/");
+  return reads ? send<T>(path, init, options) : change(() => send<T>(path, init, options));
+}
+
+async function send<T>(path: string, init: RequestInit, options: Options): Promise<T> {
   const token = options.token === undefined ? readToken() : options.token;
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
@@ -63,6 +74,11 @@ async function request<T>(path: string, init: RequestInit = {}, options: Options
 
   if (res.status === 204) return null as T;
   return res.json();
+}
+
+/** A server that fell asleep takes a while to wake, so this nudges it early. */
+export function wakeServer() {
+  fetch(`${API_URL}/health`).catch(() => {});
 }
 
 export const api = {

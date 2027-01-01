@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useLayoutEffect, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Courses } from "./pages/Courses";
 import { Demo } from "./pages/Demo";
@@ -31,6 +31,13 @@ const PAGES: [path: string, page: ReactNode][] = [
 ];
 
 function App() {
+  const { pathname } = useLocation();
+  const how = useNavigationType();
+  // A page that shows at once would otherwise open as far down as the last one.
+  useLayoutEffect(() => {
+    if (how !== "POP") window.scrollTo(0, 0);
+  }, [pathname, how]);
+
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
