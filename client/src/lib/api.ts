@@ -76,6 +76,11 @@ async function send<T>(path: string, init: RequestInit, options: Options): Promi
   return res.json();
 }
 
+/** A server that fell asleep takes a while to wake, so this nudges it early. */
+export function wakeServer() {
+  fetch(`${API_URL}/health`).catch(() => {});
+}
+
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body: unknown = {}, options?: Options) =>
