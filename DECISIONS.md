@@ -130,3 +130,13 @@ The big choices behind Study Runner, oldest first.
   app's own low picture quality. One test checks the built files for shortcuts.
   The full-run test skips drawing; the demo test draws for real.
 - **No automatic retries**, so a test that only sometimes passes gets noticed.
+
+## Speed
+
+- **Pages show what they last loaded, then refresh.** It's kept in memory only,
+  under the user's id. Logging in or out and every edit clear all of it: simpler
+  than tracking what each edit touches, and never wrong.
+- **The database counts cards.** Two counting rules therefore exist in SQL as
+  well as in code, and a test compares them.
+- **The 3D picture is built after its page is on screen.** Building it takes a
+  phone a moment, and the buttons matter more.
