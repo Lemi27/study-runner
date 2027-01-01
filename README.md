@@ -7,7 +7,7 @@ A 3D endless runner made of your own flashcards. You run down a notebook-paper
 road on a giant desk, dodge stationery, and stop at **study gates**: three doors,
 one right answer, no timer.
 
-![The runner on the notebook road](client/public/cover.jpg)
+![The runner on the notebook road](client/src/assets/cover.jpg)
 
 ## What it does
 
