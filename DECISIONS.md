@@ -1,12 +1,12 @@
 # Decisions
 
-The big choices behind the overhaul, newest phase last.
+The big choices behind Study Runner, oldest first.
 
 ## Phase 1: foundation
 
-- **Local Postgres from npm.** hp-server has no Docker, Postgres or sudo, so
-  `npm run db` runs the real Postgres 16 from the `embedded-postgres` package,
-  with data in `server/.pgdata`. `docker-compose.yml` still works instead.
+- **Local Postgres from npm.** `npm run db` runs the real Postgres 16 from the
+  `embedded-postgres` package, with data in `server/.pgdata`, so nobody needs
+  Docker or admin rights to start. `docker-compose.yml` still works instead.
 - **Tests make their own throwaway database** and always overwrite
   `DATABASE_URL`, so they cannot reach a real one. CI runs the same way.
 - **Migrations can only add.** `npm run migrate:new` refuses to write SQL that
@@ -80,8 +80,6 @@ The big choices behind the overhaul, newest phase last.
 - **The pages are the notebook the game runs on.** White paper, one red margin
   line, ruled rows, and chunky keys to press. No cards, gradients or shadows
   behind boxes. The rules are in DESIGN.md.
-- **`npm start` applies migrations first.** Without them the new code can't log
-  anyone in. This is safe to automate because migrations only add.
 - **A run is stored after every answer.** Leaving by the back button counts what
   was answered. After closing the app mid-run, the answers are sent the next
   time it opens; if the phone gave no warning, after ten minutes, in case the
@@ -121,7 +119,8 @@ The big choices behind the overhaul, newest phase last.
 
 - **The server applies migrations itself**, in `index.ts`, instead of in
   `npm start`. A host with its own start command would have skipped them, and
-  every login would have failed on the missing columns.
+  every login would have failed on the missing columns. This is safe to automate
+  because migrations only add.
 - **Browser tests change the page's surroundings, not the app.** From outside,
   they supply a clear track (high "random" numbers), faster frame times and the
   app's own low picture quality. One test checks the built files for shortcuts.
