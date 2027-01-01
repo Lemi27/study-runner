@@ -169,6 +169,42 @@ describe("courses, lectures and flashcards", () => {
   });
 });
 
+describe("what answers give away", () => {
+  it("is never a password hash or anything of another user's", async () => {
+    const { course, lecture, base } = await newLecture(ana);
+    await ana.patch(`/courses/${course.id}`, { name: "ana-private" }).expect(200);
+    await ana.patch(base, { name: "ana-private" }).expect(200);
+    await ana.post(`${base}/flashcards/bulk`, {
+      cards: [1, 2, 3].map((n) => ({ question: `ana-private ${n}?`, answer: `ana-private ${n}` })),
+    }).expect(201);
+    const exam = { name: "ana-private", date: "2999-01-01", courseId: course.id, lectureIds: [lecture.id] };
+    const { body: made } = await ana.post("/exams", exam).expect(201);
+    const day = new Date().toISOString().slice(0, 10);
+    const mine = await newLecture(ben, 2);
+    // Everything a login can read, including by somebody else's ids.
+    const pages = [
+      `/me?day=${day}`, "/courses", "/exams", "/runs", "/game-sessions", "/runs/next?mode=daily",
+      `/runs?lectureId=${lecture.id}`, `/game-sessions?lectureId=${lecture.id}`,
+      `/runs/next?mode=lecture&id=${lecture.id}`, `/runs/next?mode=exam&id=${made.id}`,
+      `/courses/${course.id}`, `/courses/${course.id}/lectures`, base, `${base}/flashcards`,
+      mine.base, `${mine.base}/flashcards`,
+    ];
+    for (const page of pages) {
+      const own = JSON.stringify((await ana.get(page)).body);
+      const other = JSON.stringify((await ben.get(page)).body);
+      for (const text of [own, other]) expect(text, page).not.toMatch(/password|\$2[aby]\$/i);
+      expect(other, page).not.toContain("ana-private");
+      expect(other, page).not.toContain(ana.email);
+    }
+    // Nor can they be changed, or used in an exam of one's own.
+    await ben.put(`/exams/${made.id}`, exam).expect(404);
+    await ben.delete(`/exams/${made.id}`).expect(404);
+    await ben.post("/exams", exam).expect(400);
+    await ben.post(`${base}/flashcards/bulk`, { cards: [{ question: "q", answer: "a" }] }).expect(404);
+    await ben.post("/auth/refresh").expect(200).then(({ body }) => expect(Object.keys(body)).toEqual(["token"]));
+  });
+});
+
 describe("game sessions", () => {
   it("saves a resent run only once", async () => {
     const { lecture } = await newLecture(ana);
