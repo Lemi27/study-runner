@@ -14,11 +14,19 @@ coursesRouter.use(requireAuth);
 coursesRouter.use("/:courseId/lectures", lecturesRouter);
 
 coursesRouter.get("/", async (req, res) => {
-  res.json(await prisma.course.findMany({
-      where: { userId: req.userId! },
-      orderBy: { id: "asc" },
-      include: { _count: { select: { lectures: true } } },
-    }));
+  const userId = req.userId!;
+  // Counted apart: Prisma's own _count adds up every course in the database.
+  const [courses, counts] = await Promise.all([
+    prisma.course.findMany({ where: { userId }, orderBy: { id: "asc" } }),
+    prisma.lecture.groupBy({ by: "courseId", where: { course: { userId } }, _count: true }),
+  ]);
+  const lecturesIn = new Map(counts.map((c) => [c.courseId, c._count]));
+  res.json(
+    courses.map((course) => ({
+      ...course,
+      _count: { lectures: lecturesIn.get(course.id) ?? 0 },
+    })),
+  );
 });
 
 coursesRouter.post("/", async (req, res) => {

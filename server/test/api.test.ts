@@ -119,6 +119,17 @@ describe("courses, lectures and flashcards", () => {
     await ana.get(base).expect(404);
   });
 
+  it("counts what each course and lecture holds", async () => {
+    const cleo = await newUser();
+    const { course, lecture } = await newLecture(cleo, 2);
+    await cleo.post(`/courses/${course.id}/lectures`, { name: "Empty" }).expect(201);
+    const { body: empty } = await cleo.post("/courses", { name: "Empty" }).expect(201);
+    const { body: courses } = await cleo.get("/courses").expect(200);
+    expect(courses).toEqual([{ ...course, _count: { lectures: 2 } }, { ...empty, _count: { lectures: 0 } }]);
+    const { body: lectures } = await cleo.get(`/courses/${course.id}/lectures`).expect(200);
+    expect(lectures).toEqual([{ ...lecture, flashcardCount: 2 }, expect.objectContaining({ name: "Empty", flashcardCount: 0 })]);
+  });
+
   it("sends long lists compressed", async () => {
     const { base } = await newLecture(ana);
     await ana.post(`${base}/flashcards/bulk`, { cards: Array.from({ length: 20 }, (_, i) => ({ question: `q${i}`, answer: "a" })) });
