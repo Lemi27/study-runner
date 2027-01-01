@@ -119,6 +119,14 @@ describe("courses, lectures and flashcards", () => {
     await ana.get(base).expect(404);
   });
 
+  it("sends long lists compressed", async () => {
+    const { base } = await newLecture(ana);
+    await ana.post(`${base}/flashcards/bulk`, { cards: Array.from({ length: 20 }, (_, i) => ({ question: `q${i}`, answer: "a" })) });
+    const list = await ana.get(`${base}/flashcards`).set("Accept-Encoding", "gzip").expect(200);
+    expect(list.headers["content-encoding"]).toBe("gzip");
+    expect(list.body).toHaveLength(20);
+  });
+
   it("adds a demo course that is ready to run", async () => {
     const { body } = await ana.post("/courses/demo").expect(201);
     const lectures = (await ana.get(`/courses/${body.id}/lectures`)).body;
